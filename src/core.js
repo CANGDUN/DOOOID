@@ -1,0 +1,49 @@
+// 純粋な計算部分（時刻変換・CSV/KML解析・推定）
+const Core=(()=>{
+const M=60000,EV=[['door','Door Closed','ドアクローズ',0],['off','Off-block','駐機位置を離れ、動き始めた',0,'Spot'],['taxi','Taxi Start','自走開始',0],['to','Takeoff','車輪が滑走路を離れた',0,'RWY'],['sOff','Seat Belt Sign Off','ベルトサイン消灯',0],['sOn','Seat Belt Sign On','降下時のベルトサイン点灯',1],['ann','Landing Announcement','着陸に備える機内アナウンス',1],['ldg','Landing','接地',1,'RWY'],['on','On-block','駐機位置に停止',1,'Spot'],['open','Door Open','ドアオープン',1]];
+let AP={};const setAP=a=>{AP=Object.fromEntries(a.map(x=>[x[0],{iata:x[0],icao:x[1],tz:x[2],lat:x[3],lon:x[4],rw:x[5]}]))};
+const ap=c=>AP[c],tz=c=>AP[c]?.tz||'UTC',p2=n=>String(n).padStart(2,'0');
+const fm={};function parts(t,z){fm[z]||=new Intl.DateTimeFormat('en-US',{timeZone:z,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});const o={};for(const p of fm[z].formatToParts(t))o[p.type]=p.value;return o}
+const offs=(t,z)=>{const o=parts(t,z);return Date.UTC(o.year,o.month-1,o.day,o.hour,o.minute,o.second)-Math.floor(t/1000)*1000};
+const iso=(t,z)=>{const o=parts(t,z);return`${o.year}-${o.month}-${o.day}T${o.hour}:${o.minute}`},hm=(t,z)=>iso(t,z).slice(11).replace(':','');
+const utc=(s,z)=>{const n=Date.parse(s.slice(0,16)+':00Z');let t=n-offs(n,z);return n-offs(t,z)};
+const ofs=(t,z)=>{const m=Math.round(offs(t,z)/M),a=Math.abs(m);return'UTC'+(m<0?'-':'+')+Math.floor(a/60)+(a%60?':'+p2(a%60):'')};
+const shift=(d,n)=>new Date(Date.parse(d+'T00:00Z')+n*864e5).toISOString().slice(0,10);
+const sched=(d,std,sta,a,b)=>{const s=std?utc(d+'T'+std,tz(a)):null;let e=null;if(sta&&s!=null)for(const n of[-1,0,1,2]){const t=utc(shift(d,n)+'T'+sta,tz(b));if(t>s){e=t;break}}else if(sta)e=utc(d+'T'+sta,tz(b));return[s,e]};
+const eff=(f,k)=>f.man?.[k]?.t!=null?{...f.man[k],s:'m'}:f.imp?.[k]?.t!=null?{...f.imp[k],s:'f',x:f.man?.[k]?.x||f.imp[k].x}:null;
+const mn=(a,b)=>a==null||b==null?null:Math.floor(b/M)-Math.floor(a/M),dur=m=>m==null?'—':(m<0?'-':'')+(Math.abs(m)>=60?Math.floor(Math.abs(m)/60)+':'+p2(Math.abs(m)%60):Math.abs(m)+'分');
+const stats=f=>{const e=k=>eff(f,k)?.t;return{dd:mn(f.std,e('off')),ad:mn(f.sta,e('on')),bl:mn(e('off'),e('on')),ft:mn(e('to'),e('ldg')),xo:mn(e('off'),e('to')),xi:mn(e('ldg'),e('on'))}};
+const R=Math.PI/180,km=(a,b,c,d)=>{const x=(d-b)*R*Math.cos((a+c)/2*R),y=(c-a)*R;return 6371*Math.hypot(x,y)},gc=(a,b,c,d)=>12742*Math.asin(Math.sqrt(Math.sin((c-a)*R/2)**2+Math.cos(a*R)*Math.cos(c*R)*Math.sin((d-b)*R/2)**2));
+const brg=(p,q)=>(Math.atan2((q.lon-p.lon)*Math.cos(p.lat*R),q.lat-p.lat)/R+360)%360,ad=(a,b)=>Math.abs(((a-b+540)%360)-180);
+const near=p=>{let b=null,m=9;for(const k in AP){const a=AP[k];if(Math.abs(a.lat-p.lat)>.2)continue;const d=km(p.lat,p.lon,a.lat,a.lon);if(d<m){m=d;b=k}}return b};
+function runway(c,pts){const A=AP[c];if(!A||!pts.length)return'';let best='',m=.12;for(const[n1,a,b,n2,x,y]of A.rw)for(const[n,p,q]of[[n1,{lat:a,lon:b},{lat:x,lon:y}],[n2,{lat:x,lon:y},{lat:a,lon:b}]]){const h=brg(p,q);if(pts.some(z=>ad(z.dir,h)>20))continue;let s=0;for(const z of pts)s+=Math.abs(km(p.lat,p.lon,z.lat,z.lon)*Math.sin((brg(p,z)-h)*R));s/=pts.length;if(s<m){m=s;best=n}}return best}
+function csv(t){const L=t.replace(/^\uFEFF/,'').trim().split(/\r?\n/),cells=l=>(l.match(/("([^"]|"")*"|[^,]*)(,|$)/g)||[]).map(c=>c.replace(/,$/,'').replace(/^"|"$/g,'')),h=cells(L[0]).map(x=>x.trim().toLowerCase()),i=n=>h.indexOf(n);
+ if(i('timestamp')<0||i('position')<0)throw Error('Flightradar24のCSVではないようです。');
+ let cs='';const pts=L.slice(1).map(l=>{const c=cells(l),[a,b]=(c[i('position')]||'').split(',').map(Number);cs||=c[i('callsign')]||'';return{t:+c[i('timestamp')]*1000,lat:a,lon:b,alt:+c[i('altitude')],spd:+c[i('speed')],dir:+c[i('direction')]}});return{pts,cs}}
+function kml(t){const d=new DOMParser().parseFromString(t,'text/xml');if(d.querySelector('parsererror'))throw Error('KMLを読み取れませんでした。');
+ const g=(e,n)=>e.getElementsByTagNameNS('*',n)[0]?.textContent.trim()||'',pts=[];
+ for(const e of d.getElementsByTagNameNS('*','Placemark')){const w=g(e,'when'),pt=e.getElementsByTagNameNS('*','Point')[0];if(!w||!pt)continue;const[lon,lat,m]=g(pt,'coordinates').split(',').map(Number),s=g(e,'description').replace(/<[^>]*>/g,' '),n=k=>{const r=s.match(new RegExp(k+'\\s*:?\\s*([\\d,.]+)','i'));return r?+r[1].replace(/,/g,''):null};pts.push({t:Date.parse(w),lat,lon,alt:n('Altitude')??Math.round((m||0)/.3048),spd:n('Speed'),dir:n('Heading')})}
+ const w=[...d.getElementsByTagNameNS('*','Track')].flatMap(e=>{const a=[...e.getElementsByTagNameNS('*','when')],c=[...e.getElementsByTagNameNS('*','coord')];return a.map((x,i)=>{const[lon,lat,m]=(c[i]?.textContent||'').trim().split(/\s+/).map(Number);return{t:Date.parse(x.textContent),lat,lon,alt:Math.round((m||0)/.3048),spd:null,dir:null}})});
+ const o=pts.length?pts:w;if(!o.length)throw Error('KMLに時刻つきの航跡がありません。CSVをお使いください。');return{pts:o,cs:(g(d,'name').match(/[A-Z0-9]{2,3}\d{1,4}/)||[''])[0]}}
+const AL={JAL:'JL',ANA:'NH',APJ:'MM',JJP:'GK',SKY:'BC',ADO:'HD',SNJ:'6J',SFJ:'7G',TZP:'ZG',IBX:'FW',JTA:'NU',CAL:'CI',EVA:'BR',SJX:'JX',KAL:'KE',AAR:'OZ',CPA:'CX',SIA:'SQ',THA:'TG',HVN:'VN',UAL:'UA',DAL:'DL',AAL:'AA',ACA:'AC',BAW:'BA',AFR:'AF',DLH:'LH',KLM:'KL',FIN:'AY',UAE:'EK',QTR:'QR',QFA:'QF',CCA:'CA',CES:'MU',CSN:'CZ'};
+function analyze({pts,cs},name=''){
+ pts=pts.filter(p=>[p.t,p.lat,p.lon,p.alt].every(Number.isFinite)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180).sort((a,b)=>a.t-b.t);
+ if(pts.length<10)throw Error('航跡の点が少なすぎます。');
+ pts.forEach((p,i)=>{const a=pts[i-1]||p,b=pts[i+1]||p;if(p.spd==null){const q=pts[i-1]||pts[i+1];p.spd=Math.round(km(p.lat,p.lon,q.lat,q.lon)/Math.max(1,Math.abs(p.t-q.t)/1000)*1943.8)}if(p.dir==null)p.dir=brg(a,b)});
+ const imp={},n=pts.length,dep=near(pts[0]),arr=near(pts[n-1]),i=pts.findIndex(p=>p.alt>0&&p.spd>60);
+ let j=-1;for(let k=n-1;k>=0;k--)if(pts[k].alt>0&&pts[k].spd>60){j=k;break}
+ if(i>0){imp.to={t:pts[i].t,x:runway(dep,pts.slice(Math.max(0,i-3),i+2).filter(p=>p.spd>25))};
+  const g=pts.slice(0,i),o=g.findIndex((p,k)=>p.spd>0&&p.spd<40&&(k||g.length>5));if(o>=0&&g[o].spd<10)imp.off={t:g[o].t,e:1};
+  for(let k=Math.max(1,o+1);k<g.length;k++)if(g[k].spd>=4&&km(g[k-1].lat,g[k-1].lon,g[k].lat,g[k].lon)>.005&&ad(brg(g[k-1],g[k]),g[k].dir)<60){imp.taxi={t:g[k].t,e:1};break}}
+ if(j>=0&&j<n-1){imp.ldg={t:pts[j+1].t,x:runway(arr,pts.slice(Math.max(0,j-3),j+2))};if(n-j>6&&pts[n-1].spd<15)imp.on={t:pts[n-1].t,e:1}}
+ for(const k in imp)if(!imp[k].x)delete imp[k].x;
+ let dist=0;const st=Math.ceil(n/320),tr=[];pts.forEach((p,k)=>{if(k)dist+=km(pts[k-1].lat,pts[k-1].lon,p.lat,p.lon);if(k%st===0||k===n-1)tr.push(+p.lat.toFixed(3),+p.lon.toFixed(3),Math.round(p.alt/100),Math.round((p.t-pts[0].t)/1000))});
+ const fn=(name.match(/(?:^|[^A-Z0-9])([A-Z0-9]{2}\d{1,4})_[0-9a-f]{6,}/)||[])[1],al=cs.slice(0,3),no=fn||(AL[al]?AL[al]+cs.slice(3):cs);
+ return{imp,dep,arr,no,cs,n,t0:pts[0].t,t1:pts[n-1].t,trk:{t0:pts[0].t,n,km:Math.round(dist),p:tr}}}
+const parse=(t,name)=>analyze(/^\s*(<\?xml|<kml)/i.test(t.replace(/^\uFEFF/,''))?kml(t):csv(t),name);
+const text=f=>{const z=tz(f.dep),y=tz(f.arr),L=[`${f.date.slice(2).replace(/-/g,'')} ${f.no} ${f.dep}-${f.arr}`];const r=[f.reg&&'REG '+f.reg,f.type&&'TYPE '+f.type,f.seat&&'SEAT '+f.seat].filter(Boolean);if(r.length)L.push(r.join(' / '));
+ if(f.std!=null)L.push(`STD ${hm(f.std,z)} (${ofs(f.std,z)})`);if(f.sta!=null)L.push(`STA ${hm(f.sta,y)} (${ofs(f.sta,y)})`);let fr=0;
+ for(const[k,n,,a,x]of EV){const e=eff(f,k);if(!e){L.push(n+' —');continue}if(e.s=='f')fr=1;L.push(n+' '+hm(e.t,a?y:z)+(a?` (${ofs(e.t,y)})`:'')+(e.x?` ${x}${x=='RWY'?' ':''}${e.x}`:'')+(e.s=='f'?' *':''))}
+ if(f.why)L.push('Delay: '+f.why);if(f.note)L.push(f.note);if(fr)L.push('* Flightradar24');return L.join('\n')};
+return{M,EV,setAP,ap,tz,iso,hm,utc,ofs,sched,eff,mn,dur,stats,gc,parse,text,p2}})();
+if(typeof module!='undefined')module.exports=Core;
