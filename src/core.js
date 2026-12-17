@@ -44,7 +44,7 @@ function analyze({pts,cs},name=''){
  if(i>0){imp.to={t:pts[i].t,x:runway(dep,pts.slice(Math.max(0,i-3),i+2).filter(p=>p.spd>25))};
   const g=pts.slice(0,i),o=g.findIndex((p,k)=>p.spd>0&&p.spd<40&&(k||g.length>5));if(o>=0&&g[o].spd<10)imp.off={t:g[o].t,e:1};
   for(let k=Math.max(1,o+1);k<g.length;k++)if(g[k].spd>=4&&km(g[k-1].lat,g[k-1].lon,g[k].lat,g[k].lon)>.005&&ad(brg(g[k-1],g[k]),g[k].dir)<60){imp.taxi={t:g[k].t,e:1};break}}
- if(j>=0&&j<n-1){imp.ldg={t:pts[j+1].t,x:runway(arr,pts.slice(Math.max(0,j-3),j+2))};if(n-j>6&&pts[n-1].spd<15)imp.on={t:pts[n-1].t,e:1}}
+ if(j>=0&&j<n-1){imp.ldg={t:pts[j+1].t,x:runway(arr,pts.slice(Math.max(0,j-3),j+2))};if(n-j>6&&pts[n-1].spd<8)imp.on={t:pts[n-1].t,e:1}}
  for(const k in imp)if(!imp[k].x)delete imp[k].x;
  let dist=0;const st=Math.ceil(n/320),tr=[];pts.forEach((p,k)=>{if(k)dist+=km(pts[k-1].lat,pts[k-1].lon,p.lat,p.lon);if(k%st===0||k===n-1)tr.push(+p.lat.toFixed(3),+p.lon.toFixed(3),Math.round(p.alt/100),Math.round((p.t-pts[0].t)/1000))});
  const fn=(name.match(/(?:^|[^A-Z0-9])([A-Z0-9]{2}\d{1,4})_[0-9a-f]{6,}/)||[])[1],al=cs.slice(0,3),no=fn||(AL[al]?AL[al]+cs.slice(3):cs);
