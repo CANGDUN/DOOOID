@@ -1,6 +1,6 @@
 // 純粋な計算部分（時刻変換・CSV/KML解析・推定）
 const Core=(()=>{
-const M=60000,EV=[['door','Door Closed','ドアクローズ',0],['off','Off-block','駐機位置を離れ、動き始めた',0,'Spot'],['taxi','Taxi Start','自走開始',0],['to','Takeoff','車輪が滑走路を離れた',0,'RWY'],['sOff','Seat Belt Sign Off','ベルトサイン消灯',0],['sOn','Seat Belt Sign On','降下時のベルトサイン点灯',1],['ann','Landing Announcement','着陸に備える機内アナウンス',1],['ldg','Landing','接地',1,'RWY'],['on','On-block','駐機位置に停止',1,'Spot'],['open','Door Open','ドアオープン',1]];
+const M=60000,EV=[['brd','Boarding','自分が搭乗した（任意）',0],['door','Door Closed','ドアクローズ',0],['off','Off-block','駐機位置を離れ、動き始めた',0,'Spot'],['taxi','Taxi Start','自走開始',0],['to','Takeoff','車輪が滑走路を離れた',0,'RWY'],['sOff','Seat Belt Sign Off','ベルトサイン消灯',0],['sOn','Seat Belt Sign On','降下時のベルトサイン点灯',1],['ann','Landing Announcement','着陸に備える機内アナウンス',1],['ldg','Landing','接地',1,'RWY'],['on','On-block','駐機位置に停止',1,'Spot'],['open','Door Open','ドアオープン',1]];
 let AP={};const setAP=a=>{AP=Object.fromEntries(a.map(x=>[x[0],{iata:x[0],icao:x[1],tz:x[2],lat:x[3],lon:x[4],rw:x[5]}]))};
 const ap=c=>AP[c],tz=c=>AP[c]?.tz||'UTC',p2=n=>String(n).padStart(2,'0');
 const fm={};function parts(t,z){fm[z]||=new Intl.DateTimeFormat('en-US',{timeZone:z,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});const o={};for(const p of fm[z].formatToParts(t))o[p.type]=p.value;return o}
@@ -11,8 +11,11 @@ const ofs=(t,z)=>{const m=Math.round(offs(t,z)/M),a=Math.abs(m);return'UTC'+(m<0
 const shift=(d,n)=>new Date(Date.parse(d+'T00:00Z')+n*864e5).toISOString().slice(0,10);
 const sched=(d,std,sta,a,b)=>{const s=std?utc(d+'T'+std,tz(a)):null;let e=null;if(sta&&s!=null)for(const n of[-1,0,1,2]){const t=utc(shift(d,n)+'T'+sta,tz(b));if(t>s){e=t;break}}else if(sta)e=utc(d+'T'+sta,tz(b));return[s,e]};
 const eff=(f,k)=>f.man?.[k]?.t!=null?{...f.man[k],s:'m'}:f.imp?.[k]?.t!=null?{...f.imp[k],s:'f',x:f.man?.[k]?.x||f.imp[k].x}:null;
+const ST={div:'ダイバート',rtn:'引き返し',cnl:'欠航'},arrOf=f=>f.st=='rtn'?f.dep:f.st=='div'&&f.act||f.arr;
+const arrT=f=>{const t=['sOn','ann','ldg','on','open'].map(k=>eff(f,k)?.t).filter(x=>x!=null);return t.length?Math.min(...t):Infinity},logTz=(f,t)=>tz(t>=arrT(f)?arrOf(f):f.dep);
+const line=f=>{const L=[...(f.log||[])].sort((a,b)=>a.t-b.t),o=[];for(const e of EV){const t=eff(f,e[0])?.t;while(t!=null&&L.length&&L[0].t<t)o.push({l:L.shift()});o.push({e})}const last=o.findLastIndex(x=>x.l||eff(f,x.e[0]));o.splice(last+1,0,...L.map(l=>({l})));return o};
 const mn=(a,b)=>a==null||b==null?null:Math.floor(b/M)-Math.floor(a/M),dur=m=>m==null?'—':(m<0?'-':'')+(Math.abs(m)>=60?Math.floor(Math.abs(m)/60)+':'+p2(Math.abs(m)%60):Math.abs(m)+'分');
-const stats=f=>{const e=k=>eff(f,k)?.t;return{dd:mn(f.std,e('off')),ad:mn(f.sta,e('on')),bl:mn(e('off'),e('on')),ft:mn(e('to'),e('ldg')),xo:mn(e('off'),e('to')),xi:mn(e('ldg'),e('on'))}};
+const stats=f=>{const e=k=>eff(f,k)?.t;return{dd:mn(f.std,e('off')),ad:f.st?null:mn(f.sta,e('on')),bl:mn(e('off'),e('on')),ft:mn(e('to'),e('ldg')),xo:mn(e('off'),e('to')),xi:mn(e('ldg'),e('on'))}};
 const R=Math.PI/180,km=(a,b,c,d)=>{const x=(d-b)*R*Math.cos((a+c)/2*R),y=(c-a)*R;return 6371*Math.hypot(x,y)},gc=(a,b,c,d)=>12742*Math.asin(Math.sqrt(Math.sin((c-a)*R/2)**2+Math.cos(a*R)*Math.cos(c*R)*Math.sin((d-b)*R/2)**2));
 const brg=(p,q)=>(Math.atan2((q.lon-p.lon)*Math.cos(p.lat*R),q.lat-p.lat)/R+360)%360,ad=(a,b)=>Math.abs(((a-b+540)%360)-180);
 const near=p=>{let b=null,m=9;for(const k in AP){const a=AP[k];if(Math.abs(a.lat-p.lat)>.2)continue;const d=km(p.lat,p.lon,a.lat,a.lon);if(d<m){m=d;b=k}}return b};
@@ -41,9 +44,9 @@ function analyze({pts,cs},name=''){
  const fn=(name.match(/(?:^|[^A-Z0-9])([A-Z0-9]{2}\d{1,4})_[0-9a-f]{6,}/)||[])[1],al=cs.slice(0,3),no=fn||(AL[al]?AL[al]+cs.slice(3):cs);
  return{imp,dep,arr,no,cs,n,t0:pts[0].t,t1:pts[n-1].t,trk:{t0:pts[0].t,n,km:Math.round(dist),p:tr}}}
 const parse=(t,name)=>analyze(/^\s*(<\?xml|<kml)/i.test(t.replace(/^\uFEFF/,''))?kml(t):csv(t),name);
-const text=f=>{const z=tz(f.dep),y=tz(f.arr),L=[`${f.date.slice(2).replace(/-/g,'')} ${f.no} ${f.dep}-${f.arr}`];const r=[f.reg&&'REG '+f.reg,f.type&&'TYPE '+f.type,f.seat&&'SEAT '+f.seat].filter(Boolean);if(r.length)L.push(r.join(' / '));
- if(f.std!=null)L.push(`STD ${hm(f.std,z)} (${ofs(f.std,z)})`);if(f.sta!=null)L.push(`STA ${hm(f.sta,y)} (${ofs(f.sta,y)})`);let fr=0;
- for(const[k,n,,a,x]of EV){const e=eff(f,k);if(!e){L.push(n+' —');continue}if(e.s=='f')fr=1;L.push(n+' '+hm(e.t,a?y:z)+(a?` (${ofs(e.t,y)})`:'')+(e.x?` ${x}${x=='RWY'?' ':''}${e.x}`:'')+(e.s=='f'?' *':''))}
+const text=f=>{const z=tz(f.dep),w=tz(f.arr),y=tz(arrOf(f)),L=[`${f.date.slice(2).replace(/-/g,'')} ${f.no}${f.op?` (op. ${f.op})`:''} ${f.dep}-${f.arr}`];if(f.st)L.push({div:'Diverted to '+arrOf(f),rtn:'Returned to '+f.dep,cnl:'Cancelled'}[f.st]);const r=[f.reg&&'REG '+f.reg,f.type&&'TYPE '+f.type,f.seat&&'SEAT '+f.seat].filter(Boolean);if(r.length)L.push(r.join(' / '));
+ if(f.std!=null)L.push(`STD ${hm(f.std,z)} (${ofs(f.std,z)})`);if(f.sta!=null)L.push(`STA ${hm(f.sta,w)} (${ofs(f.sta,w)})`);let fr=0;
+ for(const r of line(f)){if(r.l){const q=logTz(f,r.l.t);L.push(`  ${hm(r.l.t,q)}${q==z?'':` (${ofs(r.l.t,q)})`} ${r.l.s||'メモ'}`);continue}const[k,n,,a,x]=r.e,e=eff(f,k);if(!e){if(k!='brd'&&f.st!='cnl')L.push(n+' —');continue}if(e.s=='f')fr=1;L.push(n+' '+hm(e.t,a?y:z)+(a?` (${ofs(e.t,y)})`:'')+(e.x?` ${x}${x=='RWY'?' ':''}${e.x}`:'')+(e.s=='f'?' *':''))}
  if(f.why)L.push('Delay: '+f.why);if(f.note)L.push(f.note);if(fr)L.push('* Flightradar24');return L.join('\n')};
-return{M,EV,setAP,ap,tz,iso,hm,utc,ofs,sched,eff,mn,dur,stats,gc,parse,text,p2}})();
+return{M,EV,setAP,ap,tz,iso,hm,utc,ofs,sched,eff,mn,dur,stats,gc,ST,arrOf,logTz,line,parse,text,p2}})();
 if(typeof module!='undefined')module.exports=Core;
