@@ -13,6 +13,7 @@ const sched=(d,std,sta,a,b)=>{const s=std?utc(d+'T'+std,tz(a)):null;let e=null;i
 const eff=(f,k)=>f.man?.[k]?.t!=null?{...f.man[k],s:'m'}:f.imp?.[k]?.t!=null?{...f.imp[k],s:'f',x:f.man?.[k]?.x||f.imp[k].x}:null;
 const ST={div:'ダイバート',rtn:'引き返し',cnl:'欠航'},arrOf=f=>f.st=='rtn'?f.dep:f.st=='div'&&f.act||f.arr;
 const arrT=f=>{const t=['sOn','ann','ldg','on','open'].map(k=>eff(f,k)?.t).filter(x=>x!=null);return t.length?Math.min(...t):Infinity},logTz=(f,t)=>tz(t>=arrT(f)?arrOf(f):f.dep);
+const sim=f=>{const a=f.man?.sOn?.t;return a!=null&&a===f.man?.ann?.t};
 const line=f=>{const L=[...(f.log||[])].sort((a,b)=>a.t-b.t),o=[];for(const e of EV){const t=eff(f,e[0])?.t;while(t!=null&&L.length&&L[0].t<t)o.push({l:L.shift()});o.push({e})}const last=o.findLastIndex(x=>x.l||eff(f,x.e[0]));o.splice(last+1,0,...L.map(l=>({l})));return o};
 const mn=(a,b)=>a==null||b==null?null:Math.floor(b/M)-Math.floor(a/M),dur=m=>m==null?'—':(m<0?'-':'')+(Math.abs(m)>=60?Math.floor(Math.abs(m)/60)+':'+p2(Math.abs(m)%60):Math.abs(m)+'分');
 const stats=f=>{const e=k=>eff(f,k)?.t;return{dd:mn(f.std,e('off')),ad:f.st?null:mn(f.sta,e('on')),bl:mn(e('off'),e('on')),ft:mn(e('to'),e('ldg')),xo:mn(e('off'),e('to')),xi:mn(e('ldg'),e('on'))}};
@@ -51,7 +52,33 @@ function analyze({pts,cs},name=''){
 const parse=(t,name)=>analyze(/^\s*(<\?xml|<kml)/i.test(t.replace(/^\uFEFF/,''))?kml(t):csv(t),name);
 const text=f=>{const z=tz(f.dep),w=tz(f.arr),y=tz(arrOf(f)),L=[`${f.date.slice(2).replace(/-/g,'')} ${f.no}${f.op?` (op. ${f.op})`:''} ${f.dep}-${f.arr}`];if(f.st)L.push({div:'Diverted to '+arrOf(f),rtn:'Returned to '+f.dep,cnl:'Cancelled'}[f.st]);const r=[f.reg&&'REG '+f.reg,f.type&&'TYPE '+f.type,f.seat&&'SEAT '+f.seat].filter(Boolean);if(r.length)L.push(r.join(' / '));
  if(f.std!=null)L.push(`STD ${hm(f.std,z)} (${ofs(f.std,z)})`);if(f.sta!=null)L.push(`STA ${hm(f.sta,w)} (${ofs(f.sta,w)})`);let fr=0;
- for(const r of line(f)){if(r.l){const q=logTz(f,r.l.t);L.push(`  ${hm(r.l.t,q)}${q==z?'':` (${ofs(r.l.t,q)})`} ${r.l.s||'メモ'}`);continue}const[k,n,,a,x]=r.e,e=eff(f,k);if(!e){if(k!='brd'&&f.st!='cnl')L.push(n+' —');continue}if(e.s=='f')fr=1;L.push(n+' '+hm(e.t,a?y:z)+(a?` (${ofs(e.t,y)})`:'')+(e.x?` ${x}${x=='RWY'?' ':''}${e.x}`:'')+(e.s=='f'?' *':''))}
+ for(const r of line(f)){if(r.l){const q=logTz(f,r.l.t);L.push(`  ${hm(r.l.t,q)}${q==z?'':` (${ofs(r.l.t,q)})`} ${r.l.s||'メモ'}`);continue}const[k,nn,,a,x]=r.e,e=eff(f,k),n=k=='sOn'&&sim(f)?'Seat Belt Sign On / Landing Announcement':nn;if(k=='ann'&&sim(f))continue;if(!e){if(k!='brd'&&f.st!='cnl')L.push(n+' —');continue}if(e.s=='f')fr=1;L.push(n+' '+hm(e.t,a?y:z)+(a?` (${ofs(e.t,y)})`:'')+(e.x?` ${x}${x=='RWY'?' ':''}${e.x}`:'')+(e.s=='f'?' *':''))}
  if(f.why)L.push('Delay: '+f.why);if(f.note)L.push(f.note);if(fr)L.push('* Flightradar24');return L.join('\n')};
-return{M,EV,setAP,ap,tz,iso,hm,utc,ofs,sched,eff,mn,dur,stats,gc,ST,arrOf,logTz,line,at,same,agg,past,est,parse,text,p2}})();
+// 離陸前にメモ帳へ写しておくひな形
+const tmpl=f=>{const z=tz(f.dep),y=tz(arrOf(f));return[`${f.date.slice(2).replace(/-/g,'')} ${f.no} ${f.dep}-${f.arr}`,'REG '+(f.reg||''),f.std!=null?'STD '+hm(f.std,z):'STD ',f.sta!=null?'STA '+hm(f.sta,tz(f.arr)):'STA ',...EV.map(([k,n,,a,x])=>{const e=f.man?.[k];return n+' '+(e?.t!=null?hm(e.t,a?y:z):'')+(x?` ${x}${e?.x?' '+e.x:''}`:'')}),'Delay: '+(f.why||'')].join('\n')};
+// メモ帳のテキストを読む。昔の書き方（Pushback、DEP、Signs Off など）も受け付ける
+const PAT=[['brd',/^boarding/i],['door',/^doors? close/i],['off',/^(off-?\s?block|push\s?back)/i],['taxi',/^taxi(?!\s*(out|in))/i],['to',/^(take\s?-?off|dep\b)/i],['sOff',/^(seat\s?belt )?signs? off/i],['sOn',/^(seat\s?belt )?signs? on/i],['ann',/(landing announcement|prepare for landing|remain seated)/i],['ldg',/^(landing(?!\s*ann)|ldg\b)/i],['on',/^(on-?\s?block|spot in)/i],['open',/^doors? open/i]];
+function memo(txt,f0){const h={},raw={},x={},skip=[],lg=[],un=[];let why='',arr=false;const TM=/(?:^|[^\d:])([01]?\d|2[0-3]):([0-5]\d)(?!\d)|(?:^|[^\d:])([01]\d|2[0-3])([0-5]\d)(?!\d)/;
+ for(let l of txt.normalize('NFKC').split(/\r?\n/)){l=l.trim();if(!l)continue;let m;
+  if(m=l.match(/^(\d\d)(\d\d)(\d\d)\s+([A-Z0-9]{2}\s?\d{1,4}[A-Z]?)(?:\s*\(op\.\s*(\w+)\))?\s+([A-Z]{3})\s*[-–→]\s*([A-Z]{3})$/i)){Object.assign(h,{date:`20${m[1]}-${m[2]}-${m[3]}`,no:m[4].replace(/\s/g,'').toUpperCase(),dep:m[6].toUpperCase(),arr:m[7].toUpperCase()});if(m[5])h.op=m[5].toUpperCase();continue}
+  if(m=l.match(/^(STD|STA)\b(.*)$/i)){const t=m[2].match(TM);if(t)h[m[1].toLowerCase()]=p2(t[1]||t[3])+':'+(t[2]||t[4]);continue}
+  if(/^(REG|TYPE|SEAT(?!\s*belt))\b/i.test(l)){for(const q of l.split(/\s+\/\s+/))if(m=q.match(/^(REG|TYPE|SEAT)\s+(.+)$/i))h[m[1].toLowerCase()]=m[2].trim();continue}
+  if(/^[A-Z]{1,2}-?[A-Z0-9]{3,5}$/.test(l)&&/\d|-/.test(l)){h.reg=l;continue}
+  if(m=l.match(/^delay\s*:?\s*(.*)$/i)){why=m[1]||why;continue}
+  if(m=l.match(/^((?:[01]?\d|2[0-3]):[0-5]\d|(?:[01]\d|2[0-3])[0-5]\d)(?!\d)\s*(\((?:UTC)?[+-][\d:]+\))?\s*(.+)$/)){lg.push({c:m[1].replace(':','').padStart(4,'0'),s:m[3],a:arr||!!m[2]});continue}
+  if(/^\* Flightradar24$/.test(l))continue;
+  const ks=PAT.filter(p=>l.split(/\s+\/\s+/).some(q=>p[1].test(q))).map(p=>p[0]);if(!ks.length){un.push(l);continue}
+  if(/\*\s*$/.test(l))continue;
+  const t=l.match(TM);if(!t){if(/[—–-]\s*$/.test(l))skip.push(...ks);else if(l.replace(/spot|rwy/ig,'').length>34)un.push(l);continue}
+  const c=p2(t[1]||t[3])+(t[2]||t[4]),rest=l.slice(t.index+t[0].length);for(const k of ks){raw[k]=c;if(EV.find(e=>e[0]==k)[3])arr=true}
+  if(m=rest.match(/\b(?:RWY|spot|stand)\s*([A-Z0-9]+)/i))x[ks[0]]=m[1].toUpperCase();if(m=rest.match(/due to ([^)]+)/i))why=m[1].trim()}
+ const b={...f0};for(const k in h)if(!['std','sta'].includes(k)&&(b[k]==null||b[k]===''))b[k]=h[k];
+ if(!b.date||!b.dep||!b.arr)throw Error('1行目に「260401 XX5678 HND-CTS」の形で、日付・便名・区間を入れてください。');
+ const iso0=f0?.date||b.date;if(Number.isNaN(Date.parse(iso0)))throw Error('日付を読み取れませんでした。');
+ const[s1,s2]=sched(iso0,h.std,h.sta,b.dep,b.arr),std=f0?.std??s1;let sta=f0?.sta??s2;if(f0?.std!=null&&!h.std&&h.sta)sta=f0.sta??sched(iso0,iso(std,tz(b.dep)).slice(11),h.sta,b.dep,b.arr)[1];
+ const za=tz(b.dep),zb=tz(arrOf(b)),res=(c,z,r)=>{for(let n=-1;n<4;n++){const t=utc(shift(iso0,n)+'T'+c.slice(0,2)+':'+c.slice(2),z);if(t>=r)return t}};
+ const ev={};let ref=std!=null?std-3*36e5:utc(iso0+'T00:00',za);const r0=ref;for(const[k,,,a]of EV)if(raw[k]){const t=res(raw[k],a?zb:za,ref);if(t==null)continue;ev[k]={t};if(x[k])ev[k].x=x[k];ref=t-5*M}
+ const log=lg.map(q=>({t:res(q.c,q.a?zb:za,r0),s:q.s})).filter(q=>q.t!=null);
+ return{h:{...h,std:s1,sta},base:b,ev,log,skip:skip.filter(k=>!raw[k]),why,un}}
+return{M,EV,setAP,ap,tz,iso,hm,utc,ofs,sched,eff,mn,dur,stats,gc,ST,arrOf,logTz,sim,line,tmpl,memo,at,same,agg,past,est,parse,text,p2}})();
 if(typeof module!='undefined')module.exports=Core;
