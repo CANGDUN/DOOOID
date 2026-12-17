@@ -16,6 +16,11 @@ const arrT=f=>{const t=['sOn','ann','ldg','on','open'].map(k=>eff(f,k)?.t).filte
 const line=f=>{const L=[...(f.log||[])].sort((a,b)=>a.t-b.t),o=[];for(const e of EV){const t=eff(f,e[0])?.t;while(t!=null&&L.length&&L[0].t<t)o.push({l:L.shift()});o.push({e})}const last=o.findLastIndex(x=>x.l||eff(f,x.e[0]));o.splice(last+1,0,...L.map(l=>({l})));return o};
 const mn=(a,b)=>a==null||b==null?null:Math.floor(b/M)-Math.floor(a/M),dur=m=>m==null?'—':(m<0?'-':'')+(Math.abs(m)>=60?Math.floor(Math.abs(m)/60)+':'+p2(Math.abs(m)%60):Math.abs(m)+'分');
 const stats=f=>{const e=k=>eff(f,k)?.t;return{dd:mn(f.std,e('off')),ad:f.st?null:mn(f.sta,e('on')),bl:mn(e('off'),e('on')),ft:mn(e('to'),e('ldg')),xo:mn(e('off'),e('to')),xi:mn(e('ldg'),e('on'))}};
+// 過去の自分の記録からの見込み（同じ路線・同じ方向、通常運航だけ）
+const at=f=>f.std??eff(f,'off')?.t??eff(f,'to')?.t??Date.parse(f.date+'T12:00Z'),same=(f,all)=>all.filter(x=>!x.del&&x.dep==f.dep&&x.arr==f.arr);
+const agg=(L,k)=>{const v=L.filter(x=>!x.st).map(x=>stats(x)[k]).filter(x=>x!=null&&x>=0&&x<1440).sort((a,b)=>a-b),n=v.length;return n?{n,lo:v[0],hi:v[n-1],mid:Math.round((v[(n-1)>>1]+v[n>>1])/2)}:null};
+const past=(f,all)=>same(f,all).filter(x=>x.id!=f.id&&at(x)<at(f));
+const est=(f,all)=>{const e=k=>eff(f,k)?.t;if(f.st||e('on')!=null||e('open')!=null)return null;const P=past(f,all);for(const[a,k,m,l]of[['ldg','on','xi','Taxi In'],['to','ldg','ft','Flight Time'],['off','on','bl','Block Time']]){if(e(a)==null||e(k)!=null)continue;const g=agg(P,m);if(g)return{k,l,...g,t:Math.floor(e(a)/M)*M}}return null};
 const R=Math.PI/180,km=(a,b,c,d)=>{const x=(d-b)*R*Math.cos((a+c)/2*R),y=(c-a)*R;return 6371*Math.hypot(x,y)},gc=(a,b,c,d)=>12742*Math.asin(Math.sqrt(Math.sin((c-a)*R/2)**2+Math.cos(a*R)*Math.cos(c*R)*Math.sin((d-b)*R/2)**2));
 const brg=(p,q)=>(Math.atan2((q.lon-p.lon)*Math.cos(p.lat*R),q.lat-p.lat)/R+360)%360,ad=(a,b)=>Math.abs(((a-b+540)%360)-180);
 const near=p=>{let b=null,m=9;for(const k in AP){const a=AP[k];if(Math.abs(a.lat-p.lat)>.2)continue;const d=km(p.lat,p.lon,a.lat,a.lon);if(d<m){m=d;b=k}}return b};
@@ -48,5 +53,5 @@ const text=f=>{const z=tz(f.dep),w=tz(f.arr),y=tz(arrOf(f)),L=[`${f.date.slice(2
  if(f.std!=null)L.push(`STD ${hm(f.std,z)} (${ofs(f.std,z)})`);if(f.sta!=null)L.push(`STA ${hm(f.sta,w)} (${ofs(f.sta,w)})`);let fr=0;
  for(const r of line(f)){if(r.l){const q=logTz(f,r.l.t);L.push(`  ${hm(r.l.t,q)}${q==z?'':` (${ofs(r.l.t,q)})`} ${r.l.s||'メモ'}`);continue}const[k,n,,a,x]=r.e,e=eff(f,k);if(!e){if(k!='brd'&&f.st!='cnl')L.push(n+' —');continue}if(e.s=='f')fr=1;L.push(n+' '+hm(e.t,a?y:z)+(a?` (${ofs(e.t,y)})`:'')+(e.x?` ${x}${x=='RWY'?' ':''}${e.x}`:'')+(e.s=='f'?' *':''))}
  if(f.why)L.push('Delay: '+f.why);if(f.note)L.push(f.note);if(fr)L.push('* Flightradar24');return L.join('\n')};
-return{M,EV,setAP,ap,tz,iso,hm,utc,ofs,sched,eff,mn,dur,stats,gc,ST,arrOf,logTz,line,parse,text,p2}})();
+return{M,EV,setAP,ap,tz,iso,hm,utc,ofs,sched,eff,mn,dur,stats,gc,ST,arrOf,logTz,line,at,same,agg,past,est,parse,text,p2}})();
 if(typeof module!='undefined')module.exports=Core;
