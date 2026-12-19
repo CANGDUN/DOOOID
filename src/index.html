@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
-<title>フライトログ</title>
-<meta name="claude:search" content="A personal passenger flight log in Japanese. Tap one large button to time-stamp each event from boarding to door open, add time-stamped notes, switch between recording, summary and detail views, paste times kept in a notes app, import a Flightradar24 CSV or KML file to fill gaps, and see delays, block time, simple estimates from your own past flights on the same route, the track and altitude profile. White page with airport-sign yellow and black. Also called a flight logbook or flight diary.">
+<title>DOOOID</title>
+<meta name="claude:search" content="DOOOID is a personal passenger flight log in Japanese, from door closed to door open. Tap one large button to time-stamp each event from boarding to door open, add time-stamped notes, switch between recording, summary and detail views, paste times kept in a notes app, import a Flightradar24 CSV or KML file to fill gaps, and see delays, block time, simple estimates from your own past flights on the same route, the track and altitude profile. White page with airport-sign yellow and black. Also called a flight logbook or flight diary.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <!--PWA-->
 <style>
@@ -27,7 +27,7 @@ label{display:block;font-size:14px;color:var(--mut)}label>*{margin-top:3px;color
 </style></head><body>
 <style>
 #top{background:var(--yel);color:#111}#top .wrap{padding-block:14px}#top button{border-color:#111}#top .lk{margin-left:-4px}
-#top h1{font-size:32px;line-height:1.1}.rt{display:flex;align-items:center;gap:14px;font-size:clamp(38px,11.5vw,60px);font-weight:700;line-height:1;letter-spacing:-.02em;margin:4px 0 6px}.rt svg{flex:1;max-width:190px;overflow:visible}.bob{animation:bob 4s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-2px)}}
+#top h1{font-size:32px;line-height:1.1}#top .logo{font-size:36px;letter-spacing:.04em}#top .logo small{display:block;font-size:14px;font-weight:400;letter-spacing:0}.rt{display:flex;align-items:center;gap:14px;font-size:clamp(38px,11.5vw,60px);font-weight:700;line-height:1;letter-spacing:-.02em;margin:4px 0 6px}.rt svg{flex:1;max-width:190px;overflow:visible}.bob{animation:bob 4s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-2px)}}
 #net{font-size:14px;margin-top:10px;color:var(--mut)}#net::before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;background:#2b9a4b}#net.off::before{background:var(--yel);box-shadow:0 0 0 1px var(--ink)}#net.bad{color:var(--red)}#net.bad::before{background:var(--red)}
 .nr{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}.nr #net{margin:0}.ib{width:44px;height:44px;padding:0;display:grid;place-items:center;border-radius:50%;border-width:1.5px;flex:none}
 dialog ol{margin:4px 0 10px;padding-left:22px;font-size:15px}dialog li{margin:6px 0}
@@ -52,7 +52,7 @@ dialog{border:0;border-radius:12px;padding:20px;width:min(440px,calc(100vw - 32p
 .cmp{width:100%;border-collapse:collapse;font-size:15px;margin:12px 0}.cmp th,.cmp td{padding:9px 4px;border-bottom:1px solid var(--line);text-align:right}.cmp th:first-child,.cmp td:first-child{text-align:left}.cmp th{font-size:13px;color:var(--mut);font-weight:500}
 .empty{padding:40px 0 20px}.empty b{font-size:22px;display:block}
 </style>
-<header id="top"><div class="wrap" id="hd"><h1>フライトログ</h1></div></header>
+<header id="top"><div class="wrap" id="hd"><h1 class="logo">DOOOID</h1></div></header>
 <main class="wrap" id="app"><p class="mut" style="padding-top:20px">読み込み中</p></main>
 <dialog id="dlg"></dialog><div id="toast" role="status"></div>
 <input type="file" id="file" hidden><input type="file" id="rest" accept=".json,application/json" hidden>
