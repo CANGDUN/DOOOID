@@ -1,0 +1,12 @@
+# ビルド結果
+dist/
+node_modules/
+tools/.cache/
+
+# 個人の記録やFR24のファイルはコミットしない
+DOOOID_*.json
+flightlog_*.json
+*.kml
+*.csv
+
+.DS_Store
