@@ -9,8 +9,9 @@ DOOOID は、乗客がドアクローズからドアオープンまでの時刻�
 ```sh
 npm test        # core.js のテスト（node:test、外部パッケージなし）
 npm run build   # src/ → dist/（PWA一式。sw.js もここで生成）
-npm run serve   # ビルドして http://localhost:8000 で確認（python3 を使用）
-npm run airports  # src/airports.json を作り直す（ネット接続が必要）
+npm run dev     # src/ を http://localhost:8000 で表示。保存すると自動で反映（Service Workerなし）
+npm run serve   # ビルドして http://localhost:8000 で確認（公開時と同じ形。圏外の動作も確認できる）
+npm run airports  # src/airports.json を作り直す（ネット接続とuvが必要）
 ```
 
 Node 20以上。依存パッケージは入れない方針です。例外は地図画面のMapLibreだけで、npmでは入れずファイルをリポジトリに同梱します（`src/maplibre-gl.*`、手で編集しない）。ほかのライブラリを足す前に相談してください。

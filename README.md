@@ -27,6 +27,7 @@ src/          アプリ本体（ビルドなしでもブラウザで動く）
   core.js     時刻変換、CSV / KML / メモの解析、推定（DOMに依存しない）
   airports.json  空港のタイムゾーンと滑走路
 tools/
+  dev.mjs     開発用サーバー（保存すると自動で反映）
   build.mjs   src/ からオフライン対応のPWAを dist/ に作る
   airports.py airports.json を作り直す
 tests/        core.js のテスト（架空の便と合成データだけを使用）
@@ -40,12 +41,13 @@ Node 20以上が必要です。外部パッケージはありません。
 ```sh
 npm test          # テスト
 npm run build     # dist/ を作成
-npm run serve     # ビルドして http://localhost:8000 で確認（python3 を使用）
+npm run dev       # src/ を http://localhost:8000 で表示。保存すると自動で反映
+npm run serve     # ビルドして http://localhost:8000 で確認（公開時と同じ形。圏外の動作も確認できる）
 ```
 
 `src/index.html` を直接開いても動きますが、オフライン用のキャッシュは `dist/` にしか入りません。
 
-空港データを更新するときは `npm run airports` を実行します（ネット接続とpython3が必要）。元データは随時更新されているため、実行すると差分が出ることがあります。
+空港データを更新するときは `npm run airports` を実行します（ネット接続とuvが必要）。元データは随時更新されているため、実行すると差分が出ることがあります。
 
 ## 公開（GitHub Pages）
 
