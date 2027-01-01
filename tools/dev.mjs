@@ -26,8 +26,8 @@ function client() {
     const s = get();
     if (d.a === 'open') s.p = [`[data-a=open][data-id="${d.id}"]`];
     else if (d.a === 'tab') s.p = [...s.p.slice(0, 1), `[data-a=tab][data-k="${d.k}"]`];
-    else if (d.a === 'map' || d.a === 'route') s.p.push(`button[data-a=${d.a}]`);
-    else if (d.a === 'back') s.p = s.p.length > 1 && /=(map|route)\]/.test(s.p.at(-1)) ? s.p.slice(0, -1) : [];
+    else if (d.a === 'map' || d.a === 'route' || d.a === 'apt') s.p.push(`button[data-a=${d.a}]`);
+    else if (d.a === 'back') s.p = s.p.length > 1 && /=(map|route|apt)\]/.test(s.p.at(-1)) ? s.p.slice(0, -1) : [];
     set(s);
   }, true);
   addEventListener('load', async () => {

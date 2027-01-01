@@ -131,6 +131,28 @@ test('イベントの位置を求める。分単位の時刻は1分間の区間�
   assert.equal(C.marks({ ...f, man: { sOff: { t: to - 999 * M } } }, pts)[0].p, null);
 });
 
+test('一時点灯のメモは種別で見分け、以前の定型文も読める', () => {
+  assert.equal(C.logK({ s: 'Seat Belt Sign On（一時点灯）' }), 'sOn');
+  assert.equal(C.logK({ s: 'Seat Belt Sign Off（再消灯）' }), 'sOff');
+  assert.equal(C.logK({ s: '揺れ' }), '');
+  assert.equal(C.logK({ s: '揺れ', k: 'sOn' }), 'sOn');
+  assert.equal(C.logK({ s: 'Seat Belt Sign On', k: '' }), '', '手で「メモ」に直したものは戻さない');
+});
+
+test('空港ごとの集計は出発と到着を分け、実際の到着地で数える', () => {
+  const t = at('2026-12-01T00:00Z'), mk = (id, x = {}) => ({ id, dep: 'HND', arr: 'ITM', log: [], ...x, man: {
+    to: { t, x: '34R' }, sOff: { t: t + 7 * M }, sOn: { t: t + 40 * M }, ann: { t: t + 40 * M }, ldg: { t: t + 60 * M, x: '32L' }, ...x.man } });
+  const all = [mk('a', { log: [{ t: t + 20 * M, s: 'Seat Belt Sign On（一時点灯）' }, { t: t + 50 * M, k: 'sOn', s: '揺れ' }] }),
+    mk('b', { st: 'div', act: 'KIX' }), mk('c', { st: 'cnl' }), mk('d', { man: { to: undefined, ldg: undefined } })];
+  const g = (c, side, ev) => C.airport(c, side, ev, all, () => null).map(m => [m.f.id, m.v, m.rw]).sort();
+  assert.deepEqual(g('HND', 0, 'sOff'), [['a', 7, '34R'], ['b', 7, '34R'], ['d', null, '']]);
+  assert.deepEqual(g('ITM', 1, 'ann'), [['a', 20, '32L'], ['d', null, '']], '点灯と同時でもアナウンスとして数える');
+  assert.deepEqual(g('KIX', 1, 'sOn'), [['b', 20, '32L']]);
+  assert.deepEqual(g('HND', 0, 'tmp'), [['a', 20, '34R']]);
+  assert.deepEqual(g('ITM', 1, 'tmp'), [['a', 10, '32L']]);
+  assert.deepEqual(C.mid([7, null, 9, 30]), { n: 3, lo: 7, hi: 30, mid: 9 });
+});
+
 test('地上走行の途中で終わる航跡ではOn-blockを推定しない', () => {
   assert.equal(C.parse(track({ endSpeed: 12 }), 'x.csv').imp.on, undefined);
 });

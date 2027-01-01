@@ -19,7 +19,8 @@ const mn=(a,b)=>a==null||b==null?null:Math.floor(b/M)-Math.floor(a/M),dur=m=>m==
 const stats=f=>{const e=k=>eff(f,k)?.t;return{dd:mn(f.std,e('off')),ad:f.st?null:mn(f.sta,e('on')),bl:mn(e('off'),e('on')),ft:mn(e('to'),e('ldg')),xo:mn(e('off'),e('to')),xi:mn(e('ldg'),e('on'))}};
 // 過去の自分の記録からの見込み（同じ路線・同じ方向、通常運航だけ）
 const at=f=>f.std??eff(f,'off')?.t??eff(f,'to')?.t??Date.parse(f.date+'T12:00Z'),same=(f,all)=>all.filter(x=>!x.del&&x.dep==f.dep&&x.arr==f.arr);
-const agg=(L,k)=>{const v=L.filter(x=>!x.st).map(x=>stats(x)[k]).filter(x=>x!=null&&x>=0&&x<1440).sort((a,b)=>a-b),n=v.length;return n?{n,lo:v[0],hi:v[n-1],mid:Math.round((v[(n-1)>>1]+v[n>>1])/2)}:null};
+const mid=L=>{const v=L.filter(x=>x!=null).sort((a,b)=>a-b),n=v.length;return n?{n,lo:v[0],hi:v[n-1],mid:Math.round((v[(n-1)>>1]+v[n>>1])/2)}:null};
+const agg=(L,k)=>mid(L.filter(x=>!x.st).map(x=>stats(x)[k]).filter(x=>x>=0&&x<1440));
 const past=(f,all)=>same(f,all).filter(x=>x.id!=f.id&&at(x)<at(f));
 const est=(f,all)=>{const e=k=>eff(f,k)?.t;if(f.st||e('on')!=null||e('open')!=null)return null;const P=past(f,all);for(const[a,k,m,l]of[['ldg','on','xi','Taxi In'],['to','ldg','ft','Flight Time'],['off','on','bl','Block Time']]){if(e(a)==null||e(k)!=null)continue;const g=agg(P,m);if(g)return{k,l,...g,t:Math.floor(e(a)/M)*M}}return null};
 const R=Math.PI/180,km=(a,b,c,d)=>{const x=(d-b)*R*Math.cos((a+c)/2*R),y=(c-a)*R;return 6371*Math.hypot(x,y)},gc=(a,b,c,d)=>12742*Math.asin(Math.sqrt(Math.sin((c-a)*R/2)**2+Math.cos(a*R)*Math.cos(c*R)*Math.sin((d-b)*R/2)**2));
@@ -43,10 +44,20 @@ function locate(pts,t){const n=pts.length;if(!n||t<pts[0].t||t>pts[n-1].t)return
 function points(trk,full){const o=full?unpack(full):[];if(!full)for(let i=0;i<trk.p.length;i+=4)o.push({t:trk.t0+trk.p[i+3]*1000,lat:trk.p[i],lon:trk.p[i+1],alt:trk.p[i+2]*100,spd:null,dir:null});o.forEach((p,i)=>{if(i)p.lon=near180(p.lon,o[i-1].lon)});return o}
 // 飛行中のイベントと時刻つきメモの位置。保存はせず、そのつど求める
 // 手入力で秒が0なら分単位の時刻とみなし、その1分間に通った区間を seg に入れて、真ん中を位置とする
-function marks(f,pts){const T=eff(f,'to')?.t,L=eff(f,'ldg')?.t,o=[],add=(k,n,t,s,a)=>{const w=s=='m'&&t%M==0&&locate(pts,t)&&locate(pts,t+M),p=locate(pts,w?t+M/2:t);o.push({k,n,t,s,a,p,seg:w?[locate(pts,t),...pts.filter(q=>q.t>t&&q.t<t+M),locate(pts,t+M)]:null,af:mn(T,t),be:mn(t,L)})};
+function mark(f,pts,k,n,t,s,a){const w=s=='m'&&t%M==0&&locate(pts,t)&&locate(pts,t+M),p=locate(pts,w?t+M/2:t);return{k,n,t,s,a,p,seg:w?[locate(pts,t),...pts.filter(q=>q.t>t&&q.t<t+M),locate(pts,t+M)]:null,af:mn(eff(f,'to')?.t,t),be:mn(t,eff(f,'ldg')?.t)}}
+// 時刻つきメモの種別。k がない以前のメモは、一時点灯の定型文から判別する。k:'' は普通のメモ
+const logK=l=>l.k??(/^Seat Belt Sign On/.test(l.s||'')?'sOn':/^Seat Belt Sign Off/.test(l.s||'')?'sOff':'');
+function marks(f,pts){const T=eff(f,'to')?.t,L=eff(f,'ldg')?.t,o=[],add=(...a)=>o.push(mark(f,pts,...a));
  for(const[k,n,,a]of EV){if(!['to','sOff','sOn','ann','ldg'].includes(k)||k=='ann'&&sim(f))continue;const e=eff(f,k);if(e)add(k,k=='sOn'&&sim(f)?'Seat Belt Sign On / Landing Announcement':n,e.t,e.s,a)}
- const t0=T??pts[0]?.t,t1=L??pts.at(-1)?.t;for(const l of f.log||[])if(l.t>=t0&&l.t<=t1)add('log',l.s||'メモ',l.t,'m',l.t-t0>t1-l.t?1:0);
+ const t0=T??pts[0]?.t,t1=L??pts.at(-1)?.t;for(const l of f.log||[])if(l.t>=t0&&l.t<=t1)o.push({...mark(f,pts,'log',l.s||'メモ',l.t,'m',l.t-t0>t1-l.t?1:0),b:logK(l)});
  return o.sort((a,b)=>a.t-b.t)}
+// 空港ごとの集計。side は 0=出発 1=到着（ダイバート時は実際の到着地）、ev は sOff / sOn / ann / tmp（一時点灯）
+// v は離陸後または着陸前の分数。一時点灯は離着陸から60分以内だけを空港に結びつける
+const NEAR=60;
+function airport(c,side,ev,all,ptsOf){const o=[];for(const f of all){if(f.st=='cnl'||(side?arrOf(f):f.dep)!=c)continue;const P=ptsOf(f)||[],rw=eff(f,side?'ldg':'to')?.x||'',add=m=>{const v=side?m.be:m.af;if(v<0||ev=='tmp'&&!(v!=null&&v<=NEAR))return;o.push({...m,f,rw,v})};
+  if(ev=='tmp'){for(const l of f.log||[])if(logK(l)=='sOn'){const m=mark(f,P,'log',l.s,l.t,'m',side);if((m.af??Infinity)<=(m.be??Infinity)==!side)add({...m,b:'sOn'})}}
+  else{const e=eff(f,ev);if(e)add(mark(f,P,ev,EV.find(x=>x[0]==ev)[1],e.t,e.s,side))}}
+ return o.sort((a,b)=>b.t-a.t)}
 const AL={JAL:'JL',ANA:'NH',APJ:'MM',JJP:'GK',SKY:'BC',ADO:'HD',SNJ:'6J',SFJ:'7G',TZP:'ZG',IBX:'FW',JTA:'NU',CAL:'CI',EVA:'BR',SJX:'JX',KAL:'KE',AAR:'OZ',CPA:'CX',SIA:'SQ',THA:'TG',HVN:'VN',UAL:'UA',DAL:'DL',AAL:'AA',ACA:'AC',BAW:'BA',AFR:'AF',DLH:'LH',KLM:'KL',FIN:'AY',UAE:'EK',QTR:'QR',QFA:'QF',CCA:'CA',CES:'MU',CSN:'CZ'};
 // 全点の航跡。p は [t0からの秒, 緯度, 経度, 高度ft, 速度kt, 方位] の繰り返し。元データにない速度・方位は null
 const okn=x=>Number.isFinite(x)?x:null,pack=(pts,cs)=>({v:1,t0:pts[0].t,cs:cs.slice(0,20),p:pts.flatMap(p=>[(p.t-pts[0].t)/1000,+p.lat.toFixed(5),+p.lon.toFixed(5),p.alt,okn(p.spd),okn(p.dir)])});
@@ -98,5 +109,5 @@ function memo(txt,f0){const h={},raw={},x={},skip=[],lg=[],un=[];let why='',arr=
  const ev={};let ref=std!=null?std-3*36e5:utc(iso0+'T00:00',za);const r0=ref;for(const[k,,,a]of EV)if(raw[k]){const t=res(raw[k],a?zb:za,ref);if(t==null)continue;ev[k]={t};if(x[k])ev[k].x=x[k];ref=t-5*M}
  const log=lg.map(q=>({t:res(q.c,q.a?zb:za,r0),s:q.s})).filter(q=>q.t!=null);
  return{h:{...h,std:s1,sta},base:b,ev,log,skip:skip.filter(k=>!raw[k]),why,un}}
-return{M,EV,setAP,ap,tz,iso,hm,utc,ofs,sched,eff,mn,dur,stats,gc,ST,arrOf,logTz,sim,line,tmpl,memo,at,same,agg,past,est,parse,unpack,okTrack,GAP,near180,locate,points,marks,text,p2}})();
+return{M,EV,setAP,ap,tz,iso,hm,utc,ofs,sched,eff,mn,dur,stats,gc,ST,arrOf,logTz,sim,line,tmpl,memo,at,same,agg,past,est,parse,unpack,okTrack,GAP,near180,locate,points,marks,logK,mid,airport,NEAR,text,p2}})();
 if(typeof module!='undefined')module.exports=Core;
