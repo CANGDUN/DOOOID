@@ -16,7 +16,7 @@ npm run serve   # ビルドして http://localhost:8000 で確認（公開時と
 npm run airports  # src/airports.json を作り直す（ネット接続とuvが必要）
 ```
 
-Node 20以上（Voltaで固定）。アプリ本体に依存パッケージは入れない方針です。npmで入れるのは開発用のBiomeだけです。例外は地図画面のMapLibreで、npmでは入れずファイルをリポジトリに同梱します（`src/maplibre-gl.*`、手で編集しない）。ほかのライブラリを足す前に相談してください。
+Node 20以上（miseで固定。`mise.toml`）。アプリ本体に依存パッケージは入れない方針です。npmで入れるのは開発用のBiomeだけです。例外は地図画面のMapLibreで、npmでは入れずファイルをリポジトリに同梱します（`src/maplibre-gl.*`、手で編集しない）。ほかのライブラリを足す前に相談してください。
 
 ## 構成
 

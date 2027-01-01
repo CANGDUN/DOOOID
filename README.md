@@ -38,7 +38,7 @@ docs/spec.md  項目・データ形式・計算ルール
 
 ## 開発
 
-Node 20以上が必要です（Voltaを使っていれば、`package.json` のバージョンに自動で切り替わります）。アプリ本体が使う外部パッケージはなく、開発用にLinter・FormatterのBiomeだけを入れます。
+Node 20以上が必要です（[mise](https://mise.jdx.dev/) を使っていれば、`mise install` で `mise.toml` のバージョンが入ります）。アプリ本体が使う外部パッケージはなく、開発用にLinter・FormatterのBiomeだけを入れます。
 
 ```sh
 npm ci            # Biomeを入れる（最初の1回）
