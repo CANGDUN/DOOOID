@@ -1,96 +1,107 @@
 // 開発用サーバー（依存パッケージなし）
 //   node tools/dev.mjs [ポート]         src/ をそのまま配り、保存すると画面に反映する
 //   node tools/dev.mjs --dist [ポート]  ビルドした dist/ を公開時と同じ形で配る（Service Workerあり、自動反映なし）
-// スタイルだけの変更は再読み込みせずに差し替え、それ以外は再読み込みして開いていた画面に戻る。
-import { createServer } from 'node:http';
-import { readFile } from 'node:fs/promises';
 import { watch } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 
-const args = process.argv.slice(2), LIVE = !args.includes('--dist');
-const SRC = LIVE ? 'src' : 'dist', PORT = Number(args.find(a => /^\d+$/.test(a))) || 8000;
-const TYPE = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2', '.png': 'image/png', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json; charset=utf-8' };
+const args = process.argv.slice(2);
+const isLive = !args.includes('--dist');
+const ROOT = isLive ? 'src' : 'dist';
+const PORT = Number(args.find((arg) => /^\d+$/.test(arg))) || 8000;
+const RELOAD_DELAY_MS = 80;
 
-// npm run serve で入ったService Workerが残っていると古い画面が出るので、自分を消すものに置き換える
-const SW = `self.addEventListener('install',()=>self.skipWaiting());
-self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('dooid-'))await caches.delete(k);await self.registration.unregister();for(const c of await self.clients.matchAll({type:'window'}))c.navigate(c.url)})()));`;
+const CONTENT_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.woff2': 'font/woff2',
+  '.png': 'image/png',
+  '.txt': 'text/plain; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+};
 
-// ページ側。開いていた画面はクリックの順番で覚えておき、再読み込みのあとにたどり直す
-function client() {
-  const KEY = 'dooid.dev', get = () => JSON.parse(sessionStorage.getItem(KEY) || '{"p":[],"y":0}'), set = s => sessionStorage.setItem(KEY, JSON.stringify(s));
-  const wait = ms => new Promise(r => setTimeout(r, ms));
-  addEventListener('click', e => {
-    const d = e.isTrusted && e.target.closest?.('[data-a]')?.dataset;
-    if (!d) return;
-    const s = get();
-    if (d.a === 'open') s.p = [`[data-a=open][data-id="${d.id}"]`];
-    else if (d.a === 'tab') s.p = [...s.p.slice(0, 1), `[data-a=tab][data-k="${d.k}"]`];
-    else if (d.a === 'map' || d.a === 'route' || d.a === 'apt') s.p.push(`button[data-a=${d.a}]`);
-    else if (d.a === 'back') s.p = s.p.length > 1 && /=(map|route|apt)\]/.test(s.p.at(-1)) ? s.p.slice(0, -1) : [];
-    set(s);
-  }, true);
-  addEventListener('load', async () => {
-    const s = get();
-    for (const q of s.p) {
-      let b;
-      for (let i = 0; i < 20 && !(b = document.querySelector(q)); i++) await wait(50);
-      if (!b) break;
-      b.click();
-    }
-    await wait(100);
-    scrollTo(0, s.y);
-  });
-  let html = null;
-  const page = async () => new DOMParser().parseFromString(await (await fetch('./', { cache: 'no-store' })).text(), 'text/html');
-  const bare = d => { const c = d.cloneNode(true); c.querySelectorAll('style').forEach(x => { x.textContent = ''; }); return c.documentElement.outerHTML; };
-  const ready = page().then(d => { html = bare(d); });
-  const reload = () => { set({ ...get(), y: scrollY }); location.reload(); };
-  const es = new EventSource('/__dev');
-  let lost = false;
-  es.onerror = () => { lost = true; };
-  es.onopen = () => { if (lost) reload(); };
-  es.onmessage = async e => {
-    if (e.data !== 'index.html') return reload();
-    await ready;
-    const d = await page(), now = bare(d);
-    if (now !== html) return reload();
-    const a = [...document.querySelectorAll('style')], b = [...d.querySelectorAll('style')];
-    b.forEach((x, i) => { if (a[i] && a[i].textContent !== x.textContent) a[i].textContent = x.textContent; });
-  };
+// 自動反映のときだけ配る、開発用のファイル
+const DEV_FILES = {
+  '/__dev/client.js': 'tools/dev-client.js',
+  // npm run serve で入ったService Workerが残っていると古い画面が出るので、自分を消すものに置き換える
+  '/sw.js': 'tools/dev-service-worker.js',
+};
+const CLIENT_SCRIPT = '<script src="/__dev/client.js"></script></body>';
+
+// ---- 配信
+
+const connections = new Set();
+
+function openEventStream(request, response) {
+  response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
+  response.write(':ok\n\n');
+  connections.add(response);
+  request.on('close', () => connections.delete(response));
 }
 
-const open = new Set();
-createServer(async (q, r) => {
-  const send = (code, type, body) => { r.writeHead(code, { 'content-type': type, 'cache-control': 'no-store' }); r.end(body); };
+/** 配るファイルのパス。ROOT の外は null */
+function resolveFile(path) {
+  if (isLive && DEV_FILES[path]) return DEV_FILES[path];
+  const file = normalize(join(ROOT, path === '/' ? 'index.html' : path));
+  return file.startsWith(ROOT + sep) ? file : null;
+}
+
+async function readContent(file) {
+  const content = await readFile(file);
+  const isPage = isLive && file === join(ROOT, 'index.html');
+  return isPage ? String(content).replace('</body>', () => CLIENT_SCRIPT) : content;
+}
+
+async function handleRequest(request, response) {
+  const send = (status, type, body) => {
+    response.writeHead(status, { 'content-type': type, 'cache-control': 'no-store' });
+    response.end(body);
+  };
   let path;
-  try { path = decodeURIComponent(new URL(q.url, 'http://localhost').pathname); } catch { return send(400, TYPE['.txt'], '400'); }
-  if (LIVE && path === '/__dev') {
-    r.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
-    r.write(':ok\n\n');
-    open.add(r);
-    q.on('close', () => open.delete(r));
+  try {
+    path = decodeURIComponent(new URL(request.url, 'http://localhost').pathname);
+  } catch {
+    send(400, CONTENT_TYPES['.txt'], '400');
     return;
   }
-  if (LIVE && path === '/sw.js') return send(200, TYPE['.js'], SW);
-  const file = normalize(join(SRC, path === '/' ? 'index.html' : path));
-  if (!file.startsWith(SRC + sep)) return send(404, TYPE['.txt'], '404');
+  if (isLive && path === '/__dev/events') {
+    openEventStream(request, response);
+    return;
+  }
   try {
-    let body = await readFile(file);
-    if (LIVE && file === join(SRC, 'index.html')) body = String(body).replace('</body>', () => `<script>(${client})()</script></body>`);
-    send(200, TYPE[extname(file)] || 'application/octet-stream', body);
-  } catch { send(404, TYPE['.txt'], '404'); }
-}).listen(PORT, '127.0.0.1', () => console.log(`http://localhost:${PORT} で ${SRC}/ を表示中（${LIVE ? '保存すると反映。' : ''}Ctrl+Cで終了）`));
+    const file = resolveFile(path);
+    const content = await readContent(file);
+    send(200, CONTENT_TYPES[extname(file)] || 'application/octet-stream', content);
+  } catch {
+    send(404, CONTENT_TYPES['.txt'], '404');
+  }
+}
 
-// 1回の保存で何度も通知が来るので、少し待ってまとめる
-let timer, names = new Set();
-if (LIVE) watch(SRC, { recursive: true }, (_, f) => {
-  if (!f) return;
-  names.add(f);
-  clearTimeout(timer);
-  timer = setTimeout(() => {
-    const only = names.size === 1 ? [...names][0] : '*';
-    names = new Set();
-    for (const r of open) r.write(`data: ${only}\n\n`);
-  }, 80);
+createServer(handleRequest).listen(PORT, '127.0.0.1', () => {
+  const note = isLive ? '保存すると反映。' : '';
+  console.log(`http://localhost:${PORT} で ${ROOT}/ を表示中（${note}Ctrl+Cで終了）`);
 });
+
+// ---- 変更の通知
+
+/** 1回の保存で何度も通知が来るので、少し待ってまとめる */
+function watchSource() {
+  const changedFiles = new Set();
+  let timer;
+  const notify = () => {
+    const message = JSON.stringify([...changedFiles]);
+    changedFiles.clear();
+    for (const response of connections) response.write(`data: ${message}\n\n`);
+  };
+  watch(ROOT, { recursive: true }, (_, file) => {
+    if (!file || !extname(file)) return; // フォルダー自体の変更も通知されるので除く
+    changedFiles.add(file.split(sep).join('/'));
+    clearTimeout(timer);
+    timer = setTimeout(notify, RELOAD_DELAY_MS);
+  });
+}
+
+if (isLive) watchSource();

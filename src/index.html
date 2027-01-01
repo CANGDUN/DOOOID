@@ -1,73 +1,31 @@
 <!DOCTYPE html>
-<html lang="ja"><head><meta charset="utf-8">
-<title>DOOOID</title>
-<meta name="claude:search" content="DOOOID is a personal passenger flight log in Japanese, from door closed to door open, with a dark mode for night flights. Tap one large button to time-stamp each event from boarding to door open, add time-stamped notes, switch between recording, summary and detail views, paste times kept in a notes app, import a Flightradar24 CSV or KML file to fill gaps, and see delays, block time, simple estimates from your own past flights on the same route, the track and altitude profile, and a map of where each event happened. White page with airport-sign yellow and black. Also called a flight logbook or flight diary.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<!--PWA-->
-<style>
-@font-face{font-family:B612;src:url(b612-400.woff2) format('woff2');font-weight:400;font-display:swap}
-@font-face{font-family:B612;src:url(b612-700.woff2) format('woff2');font-weight:700;font-display:swap}
-@font-face{font-family:"B612 Mono";src:url(b612-mono-400.woff2) format('woff2');font-weight:400;font-display:swap}
-@font-face{font-family:"B612 Mono";src:url(b612-mono-700.woff2) format('woff2');font-weight:700;font-display:swap}
-:root{color-scheme:light dark;--bg:light-dark(#fff,#000);--ink:light-dark(#111,#e6e6e0);--mut:light-dark(#5d5d58,#9d9d96);--line:light-dark(#dcdcd6,#333331);--soft:light-dark(#f3f3ee,#161615);--yel:#ffd200;--sg:light-dark(#ffd200,#111);--sf:light-dark(#111,#f2c600);--red:light-dark(#c4161c,#ff7a75);--fr:light-dark(#0b5cad,#86bdff)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-:root[data-mode=light]{color-scheme:light}:root[data-mode=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 B612,"Helvetica Neue",Arial,"Hiragino Sans","Noto Sans JP",sans-serif;font-variant-numeric:tabular-nums;overflow-x:clip;-webkit-tap-highlight-color:transparent}
-h1,h2,h3,p{margin:0}h2{font-size:19px;margin:30px 0 8px}
-button,input,select,textarea{font:inherit;color:inherit}
-button{min-height:44px;padding:8px 16px;border:1.5px solid var(--ink);border-radius:6px;background:none;font-weight:600;cursor:pointer;touch-action:manipulation}
-button:disabled{opacity:.4}button.pri{background:var(--yel);color:#111;border-color:var(--yel)}button.lk{border:0;padding:8px 4px;text-decoration:underline;text-underline-offset:3px;font-weight:500}button.dan{color:var(--red);border-color:var(--red)}button.lk.dan{border:0}
-:focus-visible{outline:3px solid var(--fr);outline-offset:2px}
-input,select,textarea{width:100%;min-height:46px;padding:8px 10px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);font-size:16px}
-label{display:block;font-size:14px;color:var(--mut)}label>*{margin-top:3px;color:var(--ink)}
-.wrap{max-width:720px;margin:auto;padding:0 16px}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.mut{color:var(--mut);font-size:14px}.red{color:var(--red)}.fr{color:var(--fr)}
-@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
-</style></head><body>
-<style>
-#top{background:var(--sg);color:var(--sf);border-bottom:1px solid var(--sf)}#pl{color:var(--sf)}#pl circle{fill:currentColor}.cut{fill:var(--sg)}.cs{stroke:var(--sg);stroke-width:1.2}
-#top>.wrap{position:relative}#mode{position:absolute;top:10px;right:16px;width:44px;height:44px;padding:0;border-radius:50%;display:grid;place-items:center}#hd{padding-right:52px}#hd:has(.rt){padding-right:0}#hd .rt{margin-top:16px}#top>.wrap{padding-block:14px}#top button{border-color:var(--sf)}#top .lk{margin-left:-4px}
-#top h1{font-size:32px;line-height:1.1}#top .logo{font-size:36px;letter-spacing:.04em}#top .logo small{display:block;font-size:14px;font-weight:400;letter-spacing:0}.rt{display:flex;align-items:center;gap:14px;font-size:clamp(38px,11.5vw,60px);font-weight:700;line-height:1;letter-spacing:-.02em;margin:4px 0 6px}.rt svg{flex:1;max-width:190px;overflow:visible}.bob{animation:bob 4s ease-in-out infinite}@keyframes bob{50%{transform:translateY(-2px)}}
-#net{font-size:14px;margin-top:10px;color:var(--mut)}#net::before{content:'';display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px;background:#2b9a4b}#net.off::before{background:var(--yel);box-shadow:0 0 0 1px var(--ink)}#net.bad{color:var(--red)}#net.bad::before{background:var(--red)}
-.nr{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}.nr #net{margin:0}.ib{width:44px;height:44px;padding:0;display:grid;place-items:center;border-radius:50%;border-width:1.5px;flex:none}
-dialog ol{margin:4px 0 10px;padding-left:22px;font-size:15px}dialog li{margin:6px 0}
-.gd{margin-top:22px;border:1.5px solid var(--line);border-radius:8px;padding:4px 14px 12px}.gd summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}.gd summary::after{content:'開く';margin-left:auto;font-weight:400;font-size:14px;text-decoration:underline}.gd[open] summary::after{content:'閉じる'}.gd:not([open]){padding-bottom:4px}.gd ol{margin:4px 0 10px;padding-left:22px;font-size:15px}.gd li{margin:6px 0}
-label.row:has([type=checkbox]){flex-wrap:nowrap}label.row [type=checkbox]{flex:none}
-.t,.pa b,.lg b{font-family:"B612 Mono",B612,monospace;letter-spacing:-.04em}
-main{padding-bottom:90px!important}
-.fl{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:14px 0;font-weight:400}.fl b{font-size:24px;line-height:1.2}.fl .row{justify-content:space-between;flex-wrap:nowrap}
-#rec{margin:18px 0 6px}#tap{width:100%;min-height:148px;background:#111;color:#fff;border:0;border-radius:12px;box-shadow:inset 0 0 0 4px #111,inset 0 0 0 7px var(--yel);padding:18px}#tap b{display:block;font-size:clamp(25px,8vw,34px);line-height:1.15}#tap span{font-size:15px;font-weight:400}#tap i{font-style:normal;font-size:20px;color:var(--yel)}
-.ev{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;border-bottom:1px solid var(--line);padding:8px 0;align-items:center}.ev .t{border:0;font-size:22px;padding:6px 0 6px 10px;text-align:right}.ev .x{grid-column:1/-1;display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mut)}.ev .x input{width:120px;min-height:44px}.ev small{display:block;color:var(--mut);font-size:13px}
-.kp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px 10px;margin-top:20px}.kp b{display:block;font-size:24px;line-height:1.15}.kp span{font-size:13px;color:var(--mut)}
-.k2{grid-template-columns:repeat(2,minmax(0,1fr))}.k2 b{font-size:30px}
-.kp small{display:block;font-size:14px;color:var(--mut)}.k2 b.sm{font-size:22px}
-#est{margin-top:12px;padding:10px 12px;border:1.5px dashed var(--line);border-radius:8px;color:var(--mut)}#est b{font-size:19px}#est small{display:block;font-size:13px}
-.tabs{display:flex;gap:8px;margin-top:14px}#top .tabs button{flex:1;padding:6px;border-color:var(--sf)}#top .tabs [aria-pressed=true]{background:var(--sf);color:var(--sg)}
-.pa{display:grid;grid-template-columns:auto auto auto minmax(0,1fr);gap:0 14px;align-items:end;padding:12px 0;border-bottom:1px solid var(--line)}.pa span{display:block;font-size:13px;color:var(--mut)}.pa b{font-size:28px;line-height:1.15}.pa i{font-style:normal;font-size:20px;line-height:1.6}.pa strong{text-align:right;font-size:19px;line-height:1.6}
-.lg{width:100%;border-width:0 0 1px;border-radius:0;background:var(--soft);padding:10px 0 10px 12px;text-align:left;font-weight:400}.lg b{font-size:18px;padding-left:10px}.lg span{overflow-wrap:anywhere}
-dl{margin:20px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}dl div{border-top:1px solid var(--line);padding-top:8px}dt{font-size:13px;color:var(--mut)}dd{margin:0;font-size:18px;font-weight:600;overflow-wrap:anywhere}
-dialog{border:0;border-radius:12px;padding:20px;width:min(440px,calc(100vw - 32px));background:var(--bg);color:var(--ink)}dialog::backdrop{background:#0009}dialog h3{font-size:20px;margin-bottom:12px}dialog .row{margin-top:16px}
-#toast{position:fixed;left:16px;right:16px;bottom:18px;max-width:500px;margin:auto;background:var(--ink);color:var(--bg);border-radius:8px;padding:8px 14px;display:none;align-items:center;justify-content:space-between;gap:10px}#toast.on{display:flex}
-.cmp{width:100%;border-collapse:collapse;font-size:15px;margin:12px 0}.cmp th,.cmp td{padding:9px 4px;border-bottom:1px solid var(--line);text-align:right}.cmp th:first-child,.cmp td:first-child{text-align:left}.cmp th{font-size:13px;color:var(--mut);font-weight:500}
-#mapbox{position:relative;margin:0 -16px;background:var(--bg);z-index:1}#map,.mh{height:min(46vh,420px);width:100%}#map{background:var(--soft)}@media(min-height:640px){#mapbox{position:sticky;top:0}}@media(min-width:760px){#mapbox{margin:20px 0 0}#mapbox #map,#mapbox .mh{border-radius:8px;overflow:hidden}}
-#map.sm{height:260px;border-radius:8px;overflow:hidden;cursor:pointer}#map.sm .mh{height:100%}#map.sm canvas{cursor:pointer}#tk #pf{margin-top:12px}#tk #mn{font-size:12px;margin-top:4px}#mn a{color:inherit}
-.mk{min-height:0;width:44px;height:44px;padding:0;border:0;background:none;display:grid;place-items:center}.mk span,.mr i{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--yel);color:#111;box-shadow:0 0 0 2px #111}.mk svg,.mr i svg{width:21px;height:21px;display:block}.mk.on{z-index:2}.mk.on span,.mr.on i{background:#111;color:var(--yel);box-shadow:0 0 0 3px var(--yel)}
-#map .maplibregl-ctrl-group button{width:44px;height:44px;border-radius:0}
-#map.big{height:min(46vh,420px);border-radius:8px;overflow:hidden}.mk.dot span{width:14px;height:14px}.mk.dot{width:28px;height:28px}.mk.dot.on span{width:20px;height:20px}.rl{font:12px B612,sans-serif;color:var(--ink);background:var(--bg);padding:0 4px;border-radius:4px;pointer-events:none}
-.seg{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}.seg.two{display:grid;grid-template-columns:1fr 1fr}.seg button{flex:1;padding:6px 8px;border-color:var(--line)}.seg [aria-pressed=true]{background:var(--yel);color:#111;border-color:var(--yel)}.op{display:none!important}.mr.on+.op{display:block!important;margin-left:46px}.tr{fill:none;stroke:var(--ink);stroke-width:1.5;opacity:.35}
-#hd .tb{margin-right:-52px}
-.tb{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin-top:14px}.tb button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 4px 7px;font-size:14px;line-height:1.3}.tb svg,.ib>svg{width:24px;height:24px}.hr{display:flex;align-items:center;justify-content:space-between;margin:24px 0 8px}.hr h2{margin:0}
-.im{display:grid;gap:10px}.im button{display:flex;align-items:center;gap:14px;text-align:left;min-height:64px}.im svg{width:28px;height:28px;flex:none}.im small{display:block;font-weight:400;font-size:13px;color:var(--mut)}
-#pf,#pc{display:block;width:100%;height:auto;touch-action:pan-y}#pf text,#pc text{font-size:12px;fill:var(--mut)}.gr{stroke:var(--line)}.ar{fill:var(--yel);opacity:.3}.ln{fill:none;stroke:var(--ink);stroke-width:2;stroke-linejoin:round}.ch{stroke:var(--mut)}
-.bd{cursor:pointer;color:#111}.bd>path{fill:none;stroke:var(--mut)}.bd>rect{fill:transparent}.bd>circle{fill:var(--yel);stroke:#111;stroke-width:2}.bd .sg{fill:none;stroke:var(--red);stroke-width:6;stroke-linecap:round}.bd>.dt{fill:var(--ink);stroke:var(--bg)}.bd.on{color:var(--yel)}.bd.on>circle:not(.dt){fill:#111;stroke:var(--yel);stroke-width:3}.bd.on>path{stroke:var(--ink);stroke-width:2}
-.mr{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:10px 4px;font-weight:400}.mr i{flex:none;font-style:normal;margin:0 2px}.mr>span{flex:1;overflow-wrap:anywhere}.mr small{display:block;color:var(--mut);font-size:14px}.mr .t{font-size:20px}.mr.on{background:var(--soft)}
-.empty{padding:40px 0 20px}.empty b{font-size:22px;display:block}
-</style>
-<header id="top"><div class="wrap"><button id="mode" type="button"></button><div id="hd"><h1 class="logo">DOOOID</h1></div></div></header>
-<main class="wrap" id="app"><p class="mut" style="padding-top:20px">読み込み中</p></main>
-<dialog id="dlg"></dialog><div id="toast" role="status"></div>
-<input type="file" id="file" hidden><input type="file" id="rest" accept=".json,application/json" hidden>
-<script src="core.js"></script><script src="tracks.js"></script><script src="map.js"></script><script src="app.js"></script>
-</body></html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8">
+    <title>DOOOID</title>
+    <meta name="claude:search" content="DOOOID is a personal passenger flight log in Japanese, from door closed to door open, with a dark mode for night flights. Tap one large button to time-stamp each event from boarding to door open, add time-stamped notes, switch between recording, summary and detail views, paste times kept in a notes app, import a Flightradar24 CSV or KML file to fill gaps, and see delays, block time, simple estimates from your own past flights on the same route, the track and altitude profile, and a map of where each event happened. White page with airport-sign yellow and black. Also called a flight logbook or flight diary.">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <!--PWA-->
+    <link rel="stylesheet" href="styles/base.css">
+    <link rel="stylesheet" href="styles/header.css">
+    <link rel="stylesheet" href="styles/components.css">
+    <link rel="stylesheet" href="styles/map.css">
+    <script type="module" src="app/main.js"></script>
+  </head>
+  <body>
+    <header id="app-header">
+      <div class="container">
+        <button id="theme-toggle" type="button"></button>
+        <div id="header-content"><h1 class="logo">DOOOID</h1></div>
+      </div>
+    </header>
+    <main class="container" id="app">
+      <p class="muted" style="padding-top:20px">読み込み中</p>
+    </main>
+
+    <dialog id="dialog"></dialog>
+    <div id="toast" role="status"></div>
+    <input type="file" id="track-file" hidden>
+    <input type="file" id="backup-file" accept=".json,application/json" hidden>
+  </body>
+</html>

@@ -20,34 +20,37 @@ DOOOIDは、パイロットが使うOOOI（Out・Off・On・In）を、両端の
 ## 構成
 
 ```
-src/          アプリ本体（ビルドなしでもブラウザで動く）
-  index.html  画面の枠とスタイル
-  app.js      画面・操作・保存
-  tracks.js   全点の航跡の保存（IndexedDB）
-  map.js      便ごとの地図（maplibre-gl.* を使う）
-  core.js     時刻変換、CSV / KML / メモの解析、推定（DOMに依存しない）
+src/          アプリ本体（ビルドなしで動くESモジュール）
+  index.html  画面の枠
+  styles/     スタイル
+  core/       時刻変換、CSV / KML / メモの解析、推定、集計（DOMに依存しない）
+  app/        画面・操作・保存・地図
   airports.json  空港のタイムゾーンと滑走路
 tools/
   dev.mjs     開発用サーバー（保存すると自動で反映）
   build.mjs   src/ からオフライン対応のPWAを dist/ に作る
+  service-worker.js  dist/sw.js のひな形
   airports.py airports.json を作り直す
   airport-overrides.json  空港データの個別の補正
-tests/        core.js のテスト（架空の便と合成データだけを使用）
+tests/        core/ のテスト（架空の便と合成データだけを使用）
 docs/spec.md  項目・データ形式・計算ルール
 ```
 
 ## 開発
 
-Node 20以上が必要です。外部パッケージはありません。
+Node 20以上が必要です（Voltaを使っていれば、`package.json` のバージョンに自動で切り替わります）。アプリ本体が使う外部パッケージはなく、開発用にLinter・FormatterのBiomeだけを入れます。
 
 ```sh
+npm ci            # Biomeを入れる（最初の1回）
+npm run lint      # 書き方の確認
+npm run fix       # 整形と、自動で直せるものの修正
 npm test          # テスト
 npm run build     # dist/ を作成
 npm run dev       # src/ を http://localhost:8000 で表示。保存すると自動で反映
 npm run serve     # ビルドして http://localhost:8000 で確認（公開時と同じ形。圏外の動作も確認できる）
 ```
 
-`src/index.html` を直接開いても動きますが、オフライン用のキャッシュは `dist/` にしか入りません。
+`src/index.html` をダブルクリックで直接開くことはできません（ESモジュールのため）。`npm run dev` か `npm run serve` を使ってください。オフライン用のキャッシュは `dist/` にしか入りません。
 
 空港データを更新するときは `npm run airports` を実行します（ネット接続とuvが必要）。元データは随時更新されているため、実行すると差分が出ることがあります。
 
@@ -68,7 +71,7 @@ npm run serve     # ビルドして http://localhost:8000 で確認（公開時�
 
 1. GitHubにリポジトリを作り、push する
 2. Settings → Pages の Source を「GitHub Actions」にする
-3. `main` に push すると、テスト後に `dist/` が公開される
+3. `main` に push すると、書き方の確認とテストのあとに `dist/` が公開される
 
 スマホで公開されたURLを開き、ホーム画面に追加してください。追加したあと一度開いてから機内モードにし、開き直せることを確かめておくと安心です。
 
