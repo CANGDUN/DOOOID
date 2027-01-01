@@ -69,11 +69,12 @@ function route(f){const A=AP[f.dep],B=AP[arrOf(f)];if(!A||!B||f.st=='cnl')return
  const d=line.at(-1).lon-b[0].lon,tr=[...P,...b.map((p,i)=>({t:s.t+48e5+i*1000,lat:p.lat,lon:p.lon+d,alt:0}))];if(b[1])line.push(tr.at(-1));
  function ms(d=0){const c=r=>r[1]?{lat:(r[0].lat+r[1].lat)/2,lon:(r[0].lon+r[1].lon)/2}:r[0];return[['to',a,0,0],['ldg',b,d,1]].flatMap(([k,r,o,i])=>{const v=e[i],p=i?r[0]:c(r);return v?[{k,n:EV.find(z=>z[0]==k)[1],t:v.t,s:v.s,a:i,p:{lat:p.lat,lon:p.lon+o},seg:null}]:[]})}
  return{same,line,tracks:[tr],marks:ms(d)}}
-// 空港ごとの集計。side は 0=出発 1=到着（ダイバート時は実際の到着地）、ev は sOff / sOn / ann / tmp（一時点灯）
-// v は離陸後または着陸前の分数。一時点灯は離着陸から60分以内だけを空港に結びつける
+// 空港ごとの集計。side は 0=出発 1=到着（ダイバート時は実際の到着地）、ev は sOff / sOn / ann / tmp（一時点灯）/ xo（Taxi Out）/ xi（Taxi In）
+// v は離陸後または着陸前の分数。xo / xi は地上走行の分数で、a・b に始まりと終わりの記録を入れる。一時点灯は離着陸から60分以内だけを空港に結びつける
 const NEAR=60;
 function airport(c,side,ev,all,ptsOf){const o=[];for(const f of all){if(f.st=='cnl'||(side?arrOf(f):f.dep)!=c)continue;const P=ptsOf(f)||[],rw=eff(f,side?'ldg':'to')?.x||'',add=m=>{const v=side?m.be:m.af;if(v<0||ev=='tmp'&&!(v!=null&&v<=NEAR))return;o.push({...m,f,rw,v})};
-  if(ev=='tmp'){for(const l of f.log||[])if(logK(l)=='sOn'){const m=mark(f,P,'log',l.s,l.t,'m',side);if((m.af??Infinity)<=(m.be??Infinity)==!side)add({...m,b:'sOn'})}}
+  if(ev=='xo'||ev=='xi'){const v=stats(f)[ev],[a,b]=(side?['ldg','on']:['off','to']).map(k=>eff(f,k));if(v!=null&&v>=0&&v<1440)o.push({k:side?'ldg':'to',t:a.t,a,b,f,rw,v})}
+  else if(ev=='tmp'){for(const l of f.log||[])if(logK(l)=='sOn'){const m=mark(f,P,'log',l.s,l.t,'m',side);if((m.af??Infinity)<=(m.be??Infinity)==!side)add({...m,b:'sOn'})}}
   else{const e=eff(f,ev);if(e)add(mark(f,P,ev,EV.find(x=>x[0]==ev)[1],e.t,e.s,side))}}
  return o.sort((a,b)=>b.t-a.t)}
 const AL={JAL:'JL',ANA:'NH',APJ:'MM',JJP:'GK',SKY:'BC',ADO:'HD',SNJ:'6J',SFJ:'7G',TZP:'ZG',IBX:'FW',JTA:'NU',CAL:'CI',EVA:'BR',SJX:'JX',KAL:'KE',AAR:'OZ',CPA:'CX',SIA:'SQ',THA:'TG',HVN:'VN',UAL:'UA',DAL:'DL',AAL:'AA',ACA:'AC',BAW:'BA',AFR:'AF',DLH:'LH',KLM:'KL',FIN:'AY',UAE:'EK',QTR:'QR',QFA:'QF',CCA:'CA',CES:'MU',CSN:'CZ'};

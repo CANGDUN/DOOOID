@@ -166,6 +166,18 @@ test('空港の個別の補正（tools/airport-overrides.json）が airports.jso
   }
 });
 
+test('空港ごとのTaxi OutとTaxi Inは、両端の時刻がある便だけを滑走路つきで返す', () => {
+  const t = at('2026-12-01T00:00Z'), e = (m, x) => ({ t: t + m * M, x });
+  const f = { id: 'a', dep: 'HND', arr: 'CTS', man: { off: e(0), to: e(18, '34R'), ldg: e(90, '19L'), on: e(96) } };
+  const all = [f, { ...f, id: 'noOff', man: { to: f.man.to, ldg: f.man.ldg } }, { ...f, id: 'cnl', st: 'cnl' }, { ...f, id: 'div', st: 'div', act: 'HKD' },
+    { ...f, id: 'fr', man: { to: f.man.to }, imp: { off: { ...e(3), e: 1 } } }];
+  const g = (c, side, ev) => C.airport(c, side, ev, all, () => null).map(m => [m.f.id, m.v, m.rw]).sort();
+  assert.deepEqual(g('HND', 0, 'xo'), [['a', 18, '34R'], ['div', 18, '34R'], ['fr', 15, '34R']]);
+  assert.deepEqual(g('CTS', 1, 'xi'), [['a', 6, '19L']]);
+  assert.deepEqual(g('HKD', 1, 'xi'), [['div', 6, '19L']]);
+  assert.deepEqual(C.airport('HND', 0, 'xo', all, () => null).filter(m => m.a.e).map(m => m.f.id), ['fr']);
+});
+
 test('Block TimeとFlight Timeは1時間未満でもh:mmで書く', () => {
   assert.deepEqual([45, 60, 125, 5, null].map(C.clock), ['0:45', '1:00', '2:05', '0:05', '—']);
   assert.equal(C.dur(45), '45分', 'Taxiと差分は分のまま');
