@@ -1,7 +1,9 @@
 // 純粋な計算部分（時刻変換・CSV/KML解析・推定）
 const Core=(()=>{
 const M=60000,EV=[['brd','Boarding','自分が搭乗した',0],['door','Door Closed','ドアクローズ',0],['off','Off-block','駐機位置を離れ、動き始めた',0,'Spot'],['taxi','Taxi Start','自走開始',0],['to','Takeoff','車輪が滑走路を離れた',0,'RWY'],['sOff','Seat Belt Sign Off','ベルトサイン消灯',0],['sOn','Seat Belt Sign On','着陸まで続く点灯（揺れで先に点いた場合も）',1],['ann','Landing Announcement','10,000 ft付近の着陸準備アナウンス',1],['ldg','Landing','接地',1,'RWY'],['on','On-block','駐機位置に停止',1,'Spot'],['open','Door Open','ドアオープン',1]];
-let AP={};const setAP=a=>{AP=Object.fromEntries(a.map(x=>[x[0],{iata:x[0],icao:x[1],tz:x[2],lat:x[3],lon:x[4],rw:x[5]}]))};
+let AP={};const setAP=a=>{AP=Object.fromEntries(a.map(x=>[x[0],{iata:x[0],icao:x[1],tz:x[2],lat:x[3],lon:x[4],rw:x[5],ja:x[6]||'',en:x[7]||''}]))};
+// 空港の入力をIATAコードにする。コードのほか、日本語名・英語名でも1つに決まれば受け付ける
+const lookup=s=>{const n=x=>x.normalize('NFKC').toLowerCase().replace(/[\s・]|空港$/g,''),q=n(s||'');if(!q)return'';const A=Object.values(AP),one=f=>{const r=A.filter(f);return r.length==1?r[0].iata:''};if(AP[q.toUpperCase()])return q.toUpperCase();return one(a=>a.icao.toLowerCase()==q)||one(a=>n(a.ja)==q||n(a.en)==q)||(q.length>1?one(a=>n(a.ja).includes(q)||n(a.en).includes(q)):'')};
 const ap=c=>AP[c],tz=c=>AP[c]?.tz||'UTC',p2=n=>String(n).padStart(2,'0');
 const fm={};function parts(t,z){fm[z]||=new Intl.DateTimeFormat('en-US',{timeZone:z,hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});const o={};for(const p of fm[z].formatToParts(t))o[p.type]=p.value;return o}
 const offs=(t,z)=>{const o=parts(t,z);return Date.UTC(o.year,o.month-1,o.day,o.hour,o.minute,o.second)-Math.floor(t/1000)*1000};
@@ -53,6 +55,16 @@ function marks(f,pts){const T=eff(f,'to')?.t,L=eff(f,'ldg')?.t,o=[],add=(...a)=>
  for(const[k,n,,a]of EV){if(!['to','sOff','sOn','ann','ldg'].includes(k)||k=='ann'&&sim(f))continue;const e=eff(f,k);if(e)add(k,k=='sOn'&&sim(f)?'Seat Belt Sign On / Landing Announcement':n,e.t,e.s,a)}
  const t0=T??pts[0]?.t,t1=L??pts.at(-1)?.t;for(const l of f.log||[])if(l.t>=t0&&l.t<=t1)o.push({...mark(f,pts,'log',l.s||'メモ',l.t,'m',l.t-t0>t1-l.t?1:0),b:logK(l)});
  return o.sort((a,b)=>a.t-b.t)}
+// 航跡がない便の略線。入力した滑走路と空港の位置を大圏で結ぶ（実際に飛んだ経路ではない）
+// pts は滑走路の端と端だけで、間はGAPより空けて破線にする。line は略図と表示範囲に使う
+function route(f){const A=AP[f.dep],B=AP[arrOf(f)];if(!A||!B||f.st=='cnl')return null;const e=[eff(f,'to'),eff(f,'ldg')];if(!e[0]&&!e[1])return null;
+ const ends=(a,x)=>{for(const r of a.rw){const p={lat:r[1],lon:r[2]},q={lat:r[4],lon:r[5]};if(r[0]==x)return[p,q];if(r[3]==x)return[q,p]}return null},x=k=>eff(f,k)?.x||f.man?.[k]?.x,a=ends(A,x('to'))||[A],b=ends(B,x('ldg'))||[B],P=[];
+ const add=(p,t)=>{const l=P.at(-1);P.push({t,lat:p.lat,lon:l?near180(p.lon,l.lon):p.lon,alt:0})};
+ a.forEach((p,i)=>add(p,i*1000));const line=[...P],same=f.dep==arrOf(f);if(same)return{same,line:[...P,...b],tracks:[a,b].map(r=>r.map((p,i)=>({t:i*1000,lat:p.lat,lon:p.lon,alt:0}))),marks:ms()};
+ const s=P.at(-1);for(let i=1;i<=48;i++){const p=locate([s,{...b[0],t:s.t+48e5,alt:0}],s.t+i*1e5);line.push({...p,lon:near180(p.lon,line.at(-1).lon)})}
+ const d=line.at(-1).lon-b[0].lon,tr=[...P,...b.map((p,i)=>({t:s.t+48e5+i*1000,lat:p.lat,lon:p.lon+d,alt:0}))];if(b[1])line.push(tr.at(-1));
+ function ms(d=0){const c=r=>r[1]?{lat:(r[0].lat+r[1].lat)/2,lon:(r[0].lon+r[1].lon)/2}:r[0];return[['to',a,0,0],['ldg',b,d,1]].flatMap(([k,r,o,i])=>{const v=e[i],p=i?r[0]:c(r);return v?[{k,n:EV.find(z=>z[0]==k)[1],t:v.t,s:v.s,a:i,p:{lat:p.lat,lon:p.lon+o},seg:null}]:[]})}
+ return{same,line,tracks:[tr],marks:ms(d)}}
 // 空港ごとの集計。side は 0=出発 1=到着（ダイバート時は実際の到着地）、ev は sOff / sOn / ann / tmp（一時点灯）
 // v は離陸後または着陸前の分数。一時点灯は離着陸から60分以内だけを空港に結びつける
 const NEAR=60;
@@ -111,5 +123,5 @@ function memo(txt,f0){const h={},raw={},x={},skip=[],lg=[],un=[];let why='',arr=
  const ev={};let ref=std!=null?std-3*36e5:utc(iso0+'T00:00',za);const r0=ref;for(const[k,,,a]of EV)if(raw[k]){const t=res(raw[k],a?zb:za,ref);if(t==null)continue;ev[k]={t};if(x[k])ev[k].x=x[k];ref=t-5*M}
  const log=lg.map(q=>({t:res(q.c,q.a?zb:za,r0),s:q.s})).filter(q=>q.t!=null);
  return{h:{...h,std:s1,sta},base:b,ev,log,skip:skip.filter(k=>!raw[k]),why,un}}
-return{M,EV,setAP,ap,tz,iso,hm,utc,ofs,sched,eff,mn,dur,clock,stats,gc,ST,arrOf,logTz,sim,line,tmpl,memo,at,same,agg,past,est,parse,unpack,okTrack,GAP,near180,locate,points,marks,logK,mid,airport,NEAR,text,p2}})();
+return{M,EV,setAP,ap,tz,iso,hm,utc,ofs,sched,eff,mn,dur,clock,stats,gc,ST,arrOf,logTz,sim,line,tmpl,memo,at,same,agg,past,est,parse,unpack,okTrack,GAP,near180,locate,points,marks,logK,lookup,route,mid,airport,NEAR,airports:()=>Object.values(AP),text,p2}})();
 if(typeof module!='undefined')module.exports=Core;

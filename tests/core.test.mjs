@@ -170,6 +170,25 @@ test('Block TimeとFlight Timeは1時間未満でもh:mmで書く', () => {
   assert.equal(C.dur(45), '45分', 'Taxiと差分は分のまま');
 });
 
+test('空港はコードでも名前でも指定でき、決まらないときは空にする', () => {
+  assert.deepEqual(['hnd', 'RJTT', '羽田', '羽田空港', 'Haneda', 'ＮＲＴ', '桃園'].map(C.lookup), ['HND', 'HND', 'HND', 'HND', 'HND', 'NRT', 'TPE']);
+  assert.deepEqual(['', '台北', 'zzzz'].map(C.lookup), ['', '', '']);
+  assert.deepEqual(C.airports().filter(a => a.tz === 'Asia/Tokyo' && !a.ja).map(a => a.iata), [], '国内の空港には日本語名をつける');
+});
+
+test('航跡がない便は、入力した滑走路と空港を大圏で結ぶ', () => {
+  const t = at('2026-12-01T00:00Z'), f = { dep: 'HND', arr: 'HNL', man: { to: { t, x: '34R' }, ldg: { t: t + 420 * M } } }, r = C.route(f);
+  assert.deepEqual(r.marks.map(m => m.k), ['to', 'ldg']);
+  const w = C.ap('HND').rw.find(x => x[0] === '34R' || x[3] === '34R');
+  assert.ok(Math.abs(r.marks[0].p.lat - (w[1] + w[4]) / 2) < 1e-9, '離陸は入力した滑走路の中ほど');
+  assert.ok(Math.abs(r.marks[1].p.lon - (C.ap('HNL').lon + 360)) < 1e-6, '日付変更線をまたいでも続いた経度になる');
+  r.line.forEach((p, i) => assert.ok(!i || Math.abs(p.lon - r.line[i - 1].lon) < 10));
+  assert.ok(r.tracks[0].some((p, i, a) => i && p.t - a[i - 1].t > C.GAP), '空港の間は破線になる');
+  assert.equal(C.route({ ...f, man: {} }), null, '離着陸の記録がなければ出さない');
+  assert.equal(C.route({ ...f, arr: 'ZZZ' }), null);
+  assert.equal(C.route({ ...f, st: 'rtn' }).same, true);
+});
+
 test('地上走行の途中で終わる航跡ではOn-blockを推定しない', () => {
   assert.equal(C.parse(track({ endSpeed: 12 }), 'x.csv').imp.on, undefined);
 });

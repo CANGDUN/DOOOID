@@ -4,13 +4,13 @@ const FMap=(()=>{
 const BASE='https://tiles.openfreemap.org/styles/';
 // 概要の小さな地図では出典がアイコンを隠すので、地図の下に文字で出す（表示はライセンス上必要）
 const CREDIT='背景地図：OpenFreeMap © OpenMapTiles、Data from OpenStreetMap';
-const PAD={top:44,right:44,bottom:64,left:44};
+const PAD={top:44,right:72,bottom:64,left:44};
 let lib=null,map=null,host=null,cfg=null,pins=[],gen=0;
 const load=()=>lib||=Promise.all([['link',{rel:'stylesheet',href:'maplibre-gl.css'}],['script',{src:'maplibre-gl.js'}]].map(([t,o])=>new Promise((ok,ng)=>{const e=Object.assign(document.createElement(t),o);e.onload=ok;e.onerror=()=>{e.remove();ng(Error(t))};document.head.append(e)}))).catch(e=>{lib=null;throw e});
 const isDark=()=>{const c=getComputedStyle(document.documentElement).colorScheme;return c=='dark'||c!='light'&&matchMedia('(prefers-color-scheme:dark)').matches};
 const ln=(c,p={})=>({type:'Feature',properties:p,geometry:{type:'LineString',coordinates:c}}),fc=features=>({type:'geojson',tolerance:.1,data:{type:'FeatureCollection',features}}),xy=p=>[p.lon,p.lat];
 // 点の間隔が空いた区間は g=1 として破線にする
-function segs(pts){const o=[];let run=[xy(pts[0])];for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(b.t-a.t>Core.GAP){if(run.length>1)o.push(ln(run));const g=[];for(let k=0;k<=16;k++)g.push(xy(Core.locate([a,b],a.t+(b.t-a.t)*k/16)));o.push(ln(g,{g:1}));run=[xy(b)]}else run.push(xy(b))}if(run.length>1)o.push(ln(run));return o}
+function segs(pts){const o=[];let run=[xy(pts[0])];for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(b.t-a.t>Core.GAP){if(run.length>1)o.push(ln(run));const g=[];for(let k=0;k<=48;k++){const q=xy(Core.locate([a,b],a.t+(b.t-a.t)*k/48));if(k)q[0]=Core.near180(q[0],g[k-1][0]);g.push(q)}o.push(ln(g,{g:1}));run=[xy(b)]}else run.push(xy(b))}if(run.length>1)o.push(ln(run));return o}
 const trks=()=>fc(cfg.tracks.flatMap(segs));
 // 空港からの距離の目安（空港ごとの地図だけ）
 const ringAt=([x,y],km,d)=>[x+km/111.2*Math.sin(d*Math.PI/180)/Math.cos(y*Math.PI/180),y+km/111.2*Math.cos(d*Math.PI/180)],RING=[50,100,200];
@@ -40,7 +40,7 @@ async function on(el,c){if(map&&cfg.key==c.key){const b=JSON.stringify(cfg.box);
  if(!c.still){map.touchZoomRotate.disableRotation();map.addControl(new maplibregl.NavigationControl({showCompass:false}))}
  map.on('error',e=>{if(e.sourceId=='openmaptiles')cfg?.note('背景地図の一部を読み込めません。')});pin();base()}
 function off(){gen++;if(map)map.remove();map=host=cfg=null;pins=[]}
-const focus=i=>{const p=cfg?.marks[i]?.p;if(map&&p)map.easeTo({center:xy(p),zoom:Math.max(map.getZoom(),8)})};
+const focus=i=>{const p=cfg?.marks[i]?.p;if(map&&p)map.easeTo({center:xy(p),zoom:Math.max(map.getZoom(),cfg.zoom||8)})};
 const theme=()=>{if(map){map.setStyle(style(null),{diff:false});base()}};
 new MutationObserver(theme).observe(document.documentElement,{attributes:true,attributeFilter:['data-mode','data-theme']});matchMedia('(prefers-color-scheme:dark)').addEventListener?.('change',theme);
 return{on,off,focus}})();
