@@ -156,10 +156,11 @@ test('空港ごとの集計は出発と到着を分け、実際の到着地で�
 test('空港の個別の補正（tools/airport-overrides.json）が airports.json に反映されている', () => {
   const fix = JSON.parse(readFileSync(new URL('../tools/airport-overrides.json', import.meta.url)));
   for (const [c, o] of Object.entries(fix)) {
-    assert.deepEqual(Object.keys(o).filter(k => !['tz', 'rw', 'note'].includes(k)), [], c + ' に使えない項目がある');
+    assert.deepEqual(Object.keys(o).filter(k => !['tz', 'rw', 'city', 'note'].includes(k)), [], c + ' に使えない項目がある');
     const a = C.ap(c);
     assert.ok(a, c + ' が airports.json にない');
     if (o.tz) assert.equal(a.tz, o.tz, c);
+    if (o.city) assert.ok(a.name.startsWith(o.city), c);
     const names = a.rw.flatMap(r => [r[0], r[3]]);
     for (const [from, to] of Object.entries(o.rw || {})) assert.ok(names.includes(to) && !names.includes(from), `${c} の滑走路 ${from} → ${to}`);
   }
@@ -178,9 +179,10 @@ test('機種は省略表記から正式な機種名に直し、分からない�
 });
 
 test('空港はコードでも名前でも指定でき、決まらないときは空にする', () => {
-  assert.deepEqual(['hnd', 'RJTT', '羽田', '羽田空港', 'Haneda', 'ＮＲＴ', '桃園'].map(C.lookup), ['HND', 'HND', 'HND', 'HND', 'HND', 'NRT', 'TPE']);
-  assert.deepEqual(['', '台北', 'zzzz'].map(C.lookup), ['', '', '']);
-  assert.deepEqual(C.airports().filter(a => a.tz === 'Asia/Tokyo' && !a.ja).map(a => a.iata), [], '国内の空港には日本語名をつける');
+  assert.deepEqual(['hnd', 'RJTT', 'Haneda', 'Tokyo(Haneda)', 'tokyo haneda', 'ＮＲＴ', 'Taoyuan'].map(C.lookup), ['HND', 'HND', 'HND', 'HND', 'HND', 'NRT', 'TPE']);
+  assert.deepEqual(['', 'Tokyo', 'zzzz'].map(C.lookup), ['', '', '']);
+  assert.deepEqual(['NRT', 'KIX', 'FUK', 'TPE'].map(c => C.ap(c).name), ['Tokyo(Narita)', 'Osaka(Kansai)', 'Fukuoka', 'Taipei(Taiwan Taoyuan)']);
+  assert.deepEqual(C.airports().filter(a => !a.name).map(a => a.iata), [], '地名のない空港はない');
 });
 
 test('航跡がない便は、入力した滑走路と空港を大圏で結ぶ', () => {

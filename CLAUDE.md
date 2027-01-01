@@ -24,7 +24,7 @@ Node 20以上。依存パッケージは入れない方針です。例外は地�
 - `src/map.js` 便ごとの地図（概要の小さな地図と、詳しい画面）。MapLibreは地図を出すときだけ読み込む。使えないときは `app.js` の `sketch()` が略図を出す
 - `src/index.html` 枠とCSS。`<!--PWA-->` はビルド時にPWA用タグへ置き換わる目印なので消さない
 - `tools/build.mjs` PWAのビルド。キャッシュ名は中身のハッシュで決まる。`dist/` と `sw.js` は手で編集しない
-- `src/airports.json` `[IATA, ICAO, タイムゾーン, 緯度, 経度, 滑走路[], 日本語名, 英語名]` の配列。手で編集せず、誤りは `tools/airport-overrides.json` に補正を書いて `npm run airports` で作り直す
+- `src/airports.json` `[IATA, ICAO, タイムゾーン, 緯度, 経度, 滑走路[], 地名]` の配列。手で編集せず、誤りは `tools/airport-overrides.json` に補正を書いて `npm run airports` で作り直す
 
 同じ `src/` が、Claudeのアーティファクト（Web版）としても動きます。`window.claude` があるときだけデータ領域への同期と書き出しを使い、ないときは通常のブラウザとして動きます。どちらでも動くことを保つこと。
 

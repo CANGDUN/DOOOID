@@ -32,7 +32,6 @@ tools/
   build.mjs   src/ からオフライン対応のPWAを dist/ に作る
   airports.py airports.json を作り直す
   airport-overrides.json  空港データの個別の補正
-  airport-names.json      空港の日本語名
 tests/        core.js のテスト（架空の便と合成データだけを使用）
 docs/spec.md  項目・データ形式・計算ルール
 ```
@@ -60,9 +59,8 @@ npm run serve     # ビルドして http://localhost:8000 で確認（公開時�
 
 - `tz`：タイムゾーン
 - `rw`：滑走路名の置き換え（元の名前 → 正しい名前）
+- `city`：入力候補に出す都市名（元データが所在地の市町村になっているとき）
 - `note`：理由のメモ（処理には使わない）
-
-入力候補に出す日本語名は `tools/airport-names.json` に書きます。国内の空港に日本語名がないときは、実行時に知らせます。
 
 元データが直って不要になった滑走路の補正は、実行時に知らせます。`airports.json` に反映し忘れた補正は `npm test` で見つかります。
 
