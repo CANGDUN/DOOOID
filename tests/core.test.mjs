@@ -165,6 +165,11 @@ test('空港の個別の補正（tools/airport-overrides.json）が airports.jso
   }
 });
 
+test('Block TimeとFlight Timeは1時間未満でもh:mmで書く', () => {
+  assert.deepEqual([45, 60, 125, 5, null].map(C.clock), ['0:45', '1:00', '2:05', '0:05', '—']);
+  assert.equal(C.dur(45), '45分', 'Taxiと差分は分のまま');
+});
+
 test('地上走行の途中で終わる航跡ではOn-blockを推定しない', () => {
   assert.equal(C.parse(track({ endSpeed: 12 }), 'x.csv').imp.on, undefined);
 });

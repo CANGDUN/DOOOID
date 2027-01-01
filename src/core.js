@@ -16,6 +16,8 @@ const arrT=f=>{const t=['sOn','ann','ldg','on','open'].map(k=>eff(f,k)?.t).filte
 const sim=f=>{const a=f.man?.sOn?.t;return a!=null&&a===f.man?.ann?.t};
 const line=f=>{const L=[...(f.log||[])].sort((a,b)=>a.t-b.t),o=[];for(const e of EV){const t=eff(f,e[0])?.t;while(t!=null&&L.length&&L[0].t<t)o.push({l:L.shift()});o.push({e})}const last=o.findLastIndex(x=>x.l||eff(f,x.e[0]));o.splice(last+1,0,...L.map(l=>({l})));return o};
 const mn=(a,b)=>a==null||b==null?null:Math.floor(b/M)-Math.floor(a/M),dur=m=>m==null?'—':(m<0?'-':'')+(Math.abs(m)>=60?Math.floor(Math.abs(m)/60)+':'+p2(Math.abs(m)%60):Math.abs(m)+'分');
+// Block Time と Flight Time は、1時間未満でも h:mm で書く
+const clock=m=>m==null?'—':(m<0?'-':'')+Math.floor(Math.abs(m)/60)+':'+p2(Math.abs(m)%60);
 const stats=f=>{const e=k=>eff(f,k)?.t;return{dd:mn(f.std,e('off')),ad:f.st?null:mn(f.sta,e('on')),bl:mn(e('off'),e('on')),ft:mn(e('to'),e('ldg')),xo:mn(e('off'),e('to')),xi:mn(e('ldg'),e('on'))}};
 // 過去の自分の記録からの見込み（同じ路線・同じ方向、通常運航だけ）
 const at=f=>f.std??eff(f,'off')?.t??eff(f,'to')?.t??Date.parse(f.date+'T12:00Z'),same=(f,all)=>all.filter(x=>!x.del&&x.dep==f.dep&&x.arr==f.arr);
@@ -109,5 +111,5 @@ function memo(txt,f0){const h={},raw={},x={},skip=[],lg=[],un=[];let why='',arr=
  const ev={};let ref=std!=null?std-3*36e5:utc(iso0+'T00:00',za);const r0=ref;for(const[k,,,a]of EV)if(raw[k]){const t=res(raw[k],a?zb:za,ref);if(t==null)continue;ev[k]={t};if(x[k])ev[k].x=x[k];ref=t-5*M}
  const log=lg.map(q=>({t:res(q.c,q.a?zb:za,r0),s:q.s})).filter(q=>q.t!=null);
  return{h:{...h,std:s1,sta},base:b,ev,log,skip:skip.filter(k=>!raw[k]),why,un}}
-return{M,EV,setAP,ap,tz,iso,hm,utc,ofs,sched,eff,mn,dur,stats,gc,ST,arrOf,logTz,sim,line,tmpl,memo,at,same,agg,past,est,parse,unpack,okTrack,GAP,near180,locate,points,marks,logK,mid,airport,NEAR,text,p2}})();
+return{M,EV,setAP,ap,tz,iso,hm,utc,ofs,sched,eff,mn,dur,clock,stats,gc,ST,arrOf,logTz,sim,line,tmpl,memo,at,same,agg,past,est,parse,unpack,okTrack,GAP,near180,locate,points,marks,logK,mid,airport,NEAR,text,p2}})();
 if(typeof module!='undefined')module.exports=Core;
