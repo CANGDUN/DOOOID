@@ -35,9 +35,14 @@ function kml(t){const d=new DOMParser().parseFromString(t,'text/xml');if(d.query
  const w=[...d.getElementsByTagNameNS('*','Track')].flatMap(e=>{const a=[...e.getElementsByTagNameNS('*','when')],c=[...e.getElementsByTagNameNS('*','coord')];return a.map((x,i)=>{const[lon,lat,m]=(c[i]?.textContent||'').trim().split(/\s+/).map(Number);return{t:Date.parse(x.textContent),lat,lon,alt:Math.round((m||0)/.3048),spd:null,dir:null}})});
  const o=pts.length?pts:w;if(!o.length)throw Error('KMLに時刻つきの航跡がありません。CSVをお使いください。');return{pts:o,cs:(g(d,'name').match(/[A-Z0-9]{2,3}\d{1,4}/)||[''])[0]}}
 const AL={JAL:'JL',ANA:'NH',APJ:'MM',JJP:'GK',SKY:'BC',ADO:'HD',SNJ:'6J',SFJ:'7G',TZP:'ZG',IBX:'FW',JTA:'NU',CAL:'CI',EVA:'BR',SJX:'JX',KAL:'KE',AAR:'OZ',CPA:'CX',SIA:'SQ',THA:'TG',HVN:'VN',UAL:'UA',DAL:'DL',AAL:'AA',ACA:'AC',BAW:'BA',AFR:'AF',DLH:'LH',KLM:'KL',FIN:'AY',UAE:'EK',QTR:'QR',QFA:'QF',CCA:'CA',CES:'MU',CSN:'CZ'};
+// 全点の航跡。p は [t0からの秒, 緯度, 経度, 高度ft, 速度kt, 方位] の繰り返し。元データにない速度・方位は null
+const okn=x=>Number.isFinite(x)?x:null,pack=(pts,cs)=>({v:1,t0:pts[0].t,cs:cs.slice(0,20),p:pts.flatMap(p=>[(p.t-pts[0].t)/1000,+p.lat.toFixed(5),+p.lon.toFixed(5),p.alt,okn(p.spd),okn(p.dir)])});
+const unpack=k=>{const o=[];for(let i=0;i<k.p.length;i+=6){const[s,lat,lon,alt,spd,dir]=k.p.slice(i,i+6);o.push({t:k.t0+s*1000,lat,lon,alt,spd,dir})}return o};
+const okTrack=k=>!!k&&k.v===1&&Number.isFinite(k.t0)&&typeof k.cs=='string'&&k.cs.length<=20&&Array.isArray(k.p)&&k.p.length>0&&k.p.length%6==0&&k.p.every((x,i)=>{const c=i%6;return Number.isFinite(x)?c==1?Math.abs(x)<=90:c==2?Math.abs(x)<=180:true:c>3&&x===null});
 function analyze({pts,cs},name=''){
  pts=pts.filter(p=>[p.t,p.lat,p.lon,p.alt].every(Number.isFinite)&&Math.abs(p.lat)<=90&&Math.abs(p.lon)<=180).sort((a,b)=>a.t-b.t);
  if(pts.length<10)throw Error('航跡の点が少なすぎます。');
+ const full=pack(pts,cs);
  pts.forEach((p,i)=>{const a=pts[i-1]||p,b=pts[i+1]||p;if(p.spd==null){const q=pts[i-1]||pts[i+1];p.spd=Math.round(km(p.lat,p.lon,q.lat,q.lon)/Math.max(1,Math.abs(p.t-q.t)/1000)*1943.8)}if(p.dir==null)p.dir=brg(a,b)});
  const imp={},n=pts.length,dep=near(pts[0]),arr=near(pts[n-1]),i=pts.findIndex(p=>p.alt>0&&p.spd>60);
  let j=-1;for(let k=n-1;k>=0;k--)if(pts[k].alt>0&&pts[k].spd>60){j=k;break}
@@ -48,7 +53,7 @@ function analyze({pts,cs},name=''){
  for(const k in imp)if(!imp[k].x)delete imp[k].x;
  let dist=0;const st=Math.ceil(n/320),tr=[];pts.forEach((p,k)=>{if(k)dist+=km(pts[k-1].lat,pts[k-1].lon,p.lat,p.lon);if(k%st===0||k===n-1)tr.push(+p.lat.toFixed(3),+p.lon.toFixed(3),Math.round(p.alt/100),Math.round((p.t-pts[0].t)/1000))});
  const fn=(name.match(/(?:^|[^A-Z0-9])([A-Z0-9]{2}\d{1,4})_[0-9a-f]{6,}/)||[])[1],al=cs.slice(0,3),no=fn||(AL[al]?AL[al]+cs.slice(3):cs);
- return{imp,dep,arr,no,cs,n,t0:pts[0].t,t1:pts[n-1].t,trk:{t0:pts[0].t,n,km:Math.round(dist),p:tr}}}
+ return{imp,dep,arr,no,cs,n,t0:pts[0].t,t1:pts[n-1].t,trk:{t0:pts[0].t,n,km:Math.round(dist),p:tr},full}}
 const parse=(t,name)=>analyze(/^\s*(<\?xml|<kml)/i.test(t.replace(/^\uFEFF/,''))?kml(t):csv(t),name);
 const text=f=>{const z=tz(f.dep),w=tz(f.arr),y=tz(arrOf(f)),L=[`${f.date.slice(2).replace(/-/g,'')} ${f.no}${f.op?` (op. ${f.op})`:''} ${f.dep}-${f.arr}`];if(f.st)L.push({div:'Diverted to '+arrOf(f),rtn:'Returned to '+f.dep,cnl:'Cancelled'}[f.st]);const r=[f.reg&&'REG '+f.reg,f.type&&'TYPE '+f.type,f.seat&&'SEAT '+f.seat].filter(Boolean);if(r.length)L.push(r.join(' / '));
  if(f.std!=null)L.push(`STD ${hm(f.std,z)} (${ofs(f.std,z)})`);if(f.sta!=null)L.push(`STA ${hm(f.sta,w)} (${ofs(f.sta,w)})`);let fr=0;
@@ -80,5 +85,5 @@ function memo(txt,f0){const h={},raw={},x={},skip=[],lg=[],un=[];let why='',arr=
  const ev={};let ref=std!=null?std-3*36e5:utc(iso0+'T00:00',za);const r0=ref;for(const[k,,,a]of EV)if(raw[k]){const t=res(raw[k],a?zb:za,ref);if(t==null)continue;ev[k]={t};if(x[k])ev[k].x=x[k];ref=t-5*M}
  const log=lg.map(q=>({t:res(q.c,q.a?zb:za,r0),s:q.s})).filter(q=>q.t!=null);
  return{h:{...h,std:s1,sta},base:b,ev,log,skip:skip.filter(k=>!raw[k]),why,un}}
-return{M,EV,setAP,ap,tz,iso,hm,utc,ofs,sched,eff,mn,dur,stats,gc,ST,arrOf,logTz,sim,line,tmpl,memo,at,same,agg,past,est,parse,text,p2}})();
+return{M,EV,setAP,ap,tz,iso,hm,utc,ofs,sched,eff,mn,dur,stats,gc,ST,arrOf,logTz,sim,line,tmpl,memo,at,same,agg,past,est,parse,unpack,okTrack,text,p2}})();
 if(typeof module!='undefined')module.exports=Core;

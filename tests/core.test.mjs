@@ -75,6 +75,30 @@ test('FR24のCSVから出発地・到着地と離着陸を読み取る', () => {
   assert.ok(r.imp.on, '停止して終わる航跡はOn-blockを推定する');
 });
 
+test('取り込んだ航跡は、間引かずに全点を残す', () => {
+  const rows = track().split('\n'), head = rows[0], t0 = at('2026-12-01T00:00Z') / 1000;
+  const long = [head, ...Array.from({ length: 1000 }, (_, i) => `${t0 + i * 10},x,XXX100,"${(35 + i * 1e-3).toFixed(5)},139.12345",${i * 25},300,0`)].join('\n');
+  const r = C.parse(long, 'x.csv'), pts = C.unpack(r.full);
+  assert.ok(r.trk.p.length / 4 < 330);
+  assert.equal(pts.length, 1000);
+  assert.deepEqual(pts[501], { t: (t0 + 5010) * 1000, lat: 35.501, lon: 139.12345, alt: 12525, spd: 300, dir: 0 });
+  assert.ok(C.okTrack(JSON.parse(JSON.stringify(r.full))));
+});
+
+test('元データにない速度・方位は、計算した値で埋めずに空のまま残す', () => {
+  const r = C.parse(track().replace(/^((?:[^,]*,){3}"[^"]*",[^,]*),.*$/gm, '$1').replace(/^Timestamp.*$/m, 'Timestamp,UTC,Callsign,Position,Altitude'), 'x.csv');
+  assert.ok(C.unpack(r.full).every(p => p.spd === null && p.dir === null));
+  assert.ok(C.okTrack(r.full));
+});
+
+test('壊れた航跡は受け付けない', () => {
+  const ok = { v: 1, t0: 0, cs: '', p: [0, 35, 139, 0, null, null] };
+  assert.ok(C.okTrack(ok));
+  for (const bad of [null, {}, { ...ok, v: 2 }, { ...ok, t0: null }, { ...ok, p: [] }, { ...ok, p: [0, 35, 139] },
+    { ...ok, p: [0, 95, 139, 0, 0, 0] }, { ...ok, p: [0, 35, 139, null, 0, 0] }, { ...ok, p: [0, 35, '<b>', 0, 0, 0] }])
+    assert.equal(C.okTrack(bad), false);
+});
+
 test('地上走行の途中で終わる航跡ではOn-blockを推定しない', () => {
   assert.equal(C.parse(track({ endSpeed: 12 }), 'x.csv').imp.on, undefined);
 });

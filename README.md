@@ -21,6 +21,7 @@ DOOOIDは、パイロットが使うOOOI（Out・Off・On・In）を、両端の
 src/          アプリ本体（ビルドなしでもブラウザで動く）
   index.html  画面の枠とスタイル
   app.js      画面・操作・保存
+  tracks.js   全点の航跡の保存（IndexedDB）
   core.js     時刻変換、CSV / KML / メモの解析、推定（DOMに依存しない）
   airports.json  空港のタイムゾーンと滑走路
 tools/
