@@ -27,15 +27,17 @@ await writeFile(`${OUT}/manifest.webmanifest`, JSON.stringify({
   icons: [{ src: 'icon.png', sizes: '512x512', type: 'image/png' }],
 }, null, 2));
 
+// 地図の本体は大きいので、最初に開いたときにキャッシュする（以後は圏外でも開ける）
+const lazy = files.filter(f => f.startsWith('maplibre-gl.'));
 // キャッシュ名は中身のハッシュ。ファイルが変われば自動で更新される
-const cached = ['./', 'index.html', 'manifest.webmanifest', ...files.filter(f => f !== 'index.html' && !f.endsWith('.txt'))];
+const cached = ['./', 'index.html', 'manifest.webmanifest', ...files.filter(f => f !== 'index.html' && !f.endsWith('.txt') && !lazy.includes(f))];
 const h = createHash('sha1');
-for (const f of cached.slice(1)) h.update(await readFile(`${OUT}/${f}`));
+for (const f of [...cached.slice(1), ...lazy]) h.update(await readFile(`${OUT}/${f}`));
 const version = 'dooid-' + h.digest('hex').slice(0, 8);
 await writeFile(`${OUT}/sw.js`, `// tools/build.mjs が生成。直接編集しない
-const VERSION=${JSON.stringify(version)},FILES=${JSON.stringify(cached)};
+const VERSION=${JSON.stringify(version)},FILES=${JSON.stringify(cached)},LAZY=${JSON.stringify(lazy)};
 self.addEventListener('install',e=>e.waitUntil(caches.open(VERSION).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>/^(dooid|flightlog)-/.test(x)&&x!==VERSION).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',e=>{if(e.request.method==='GET')e.respondWith(caches.open(VERSION).then(c=>c.match(e.request,{ignoreSearch:true})).then(r=>r||fetch(e.request)))});
+self.addEventListener('fetch',e=>{if(e.request.method==='GET')e.respondWith(caches.open(VERSION).then(c=>c.match(e.request,{ignoreSearch:true})).then(r=>r||fetch(e.request).then(x=>{const u=new URL(e.request.url);if(x.ok&&u.origin===location.origin&&LAZY.includes(u.pathname.split('/').pop())){const c=x.clone();e.waitUntil(caches.open(VERSION).then(k=>k.put(e.request,c)))}return x})))});
 `);
 console.log(`dist/ を作成しました（${version}、${cached.length - 1}ファイル）`);

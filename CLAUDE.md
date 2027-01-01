@@ -13,13 +13,14 @@ npm run serve   # ビルドして http://localhost:8000 で確認（python3 を�
 npm run airports  # src/airports.json を作り直す（ネット接続が必要）
 ```
 
-Node 20以上。依存パッケージは入れない方針です。例外は地図画面のMapLibreだけで、npmでは入れずファイルをリポジトリに同梱します（導入予定）。ほかのライブラリを足す前に相談してください。
+Node 20以上。依存パッケージは入れない方針です。例外は地図画面のMapLibreだけで、npmでは入れずファイルをリポジトリに同梱します（`src/maplibre-gl.*`、手で編集しない）。ほかのライブラリを足す前に相談してください。
 
 ## 構成
 
 - `src/core.js` 時刻変換、FR24のCSV / KML解析、メモ帳テキストの解析、推定、見込み。**DOMに依存させない**（テストからrequireする）。末尾の `module.exports` は残す
 - `src/app.js` 画面・操作・保存。ビルドなしで動く素のJS。画面は `V.*()` が返すHTML文字列、操作は `data-a` 属性と `A.*` で結びつける
 - `src/tracks.js` 全点の航跡の保存（IndexedDB）。フライト側は `trk.id` だけを持つ
+- `src/map.js` 便ごとの地図（概要の小さな地図と、詳しい画面）。MapLibreは地図を出すときだけ読み込む。使えないときは `app.js` の `sketch()` が略図を出す
 - `src/index.html` 枠とCSS。`<!--PWA-->` はビルド時にPWA用タグへ置き換わる目印なので消さない
 - `tools/build.mjs` PWAのビルド。キャッシュ名は中身のハッシュで決まる。`dist/` と `sw.js` は手で編集しない
 - `src/airports.json` `[IATA, ICAO, タイムゾーン, 緯度, 経度, 滑走路[]]` の配列

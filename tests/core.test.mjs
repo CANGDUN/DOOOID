@@ -99,6 +99,38 @@ test('壊れた航跡は受け付けない', () => {
     assert.equal(C.okTrack(bad), false);
 });
 
+test('航跡上の位置は点の間を補間し、間隔が空いた区間には印をつける', () => {
+  const pts = [[0, 35, 139, 0], [60, 35, 140, 6000], [660, 35, 141, 6000]].map(([s, lat, lon, alt]) => ({ t: s * 1000, lat, lon, alt }));
+  const a = C.locate(pts, 30000), b = C.locate(pts, 360000);
+  assert.ok(Math.abs(a.lon - 139.5) < 1e-6 && Math.abs(a.alt - 3000) < 1e-6);
+  assert.equal(a.g, undefined);
+  assert.equal(b.g, 1);
+  assert.equal(C.locate(pts, -1), null);
+  assert.equal(C.locate(pts, 660001), null);
+});
+
+test('日付変更線をまたぐ航跡でも経度が飛ばない', () => {
+  const pts = C.points({ t0: 0, p: [35, 179.5, 300, 0, 35, -179.5, 300, 60] });
+  assert.equal(pts[1].lon, 180.5);
+  assert.ok(Math.abs(C.locate(pts, 30000).lon - 180) < 1e-6);
+});
+
+test('イベントの位置を求める。分単位の時刻は1分間の区間、ボタンの時刻は1点', () => {
+  const r = C.parse(track(), 'x.csv'), pts = C.points(r.trk, r.full), to = r.imp.to.t;
+  const f = { dep: 'HND', arr: 'ITM', imp: r.imp, man: { sOff: { t: to + 10 * M }, sOn: { t: to + 45 * M + 1234 }, ann: { t: to + 50 * M } },
+    log: [{ id: 'a', t: to + 20 * M, s: '揺れ' }, { id: 'b', t: to - 5 * M, s: '地上' }] };
+  const m = C.marks(f, pts), g = k => m.find(x => x.k === k);
+  assert.deepEqual(m.map(x => x.k), ['to', 'sOff', 'log', 'sOn', 'ann', 'ldg']);
+  assert.equal(g('sOff').af, 10);
+  assert.equal(g('sOff').seg[0].t, to + 10 * M);
+  assert.equal(g('sOff').seg.at(-1).t, to + 11 * M);
+  assert.equal(g('sOff').p.t, to + 10.5 * M);
+  assert.equal(g('sOn').seg, null);
+  assert.equal(g('to').seg, null, 'FR24の時刻は秒まで正しい');
+  assert.equal(C.marks({ ...f, man: { sOn: { t: to }, ann: { t: to } } }, pts).filter(x => x.k === 'sOn' || x.k === 'ann').length, 1);
+  assert.equal(C.marks({ ...f, man: { sOff: { t: to - 999 * M } } }, pts)[0].p, null);
+});
+
 test('地上走行の途中で終わる航跡ではOn-blockを推定しない', () => {
   assert.equal(C.parse(track({ endSpeed: 12 }), 'x.csv').imp.on, undefined);
 });

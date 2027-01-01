@@ -34,6 +34,19 @@ function kml(t){const d=new DOMParser().parseFromString(t,'text/xml');if(d.query
  for(const e of d.getElementsByTagNameNS('*','Placemark')){const w=g(e,'when'),pt=e.getElementsByTagNameNS('*','Point')[0];if(!w||!pt)continue;const[lon,lat,m]=g(pt,'coordinates').split(',').map(Number),s=g(e,'description').replace(/<[^>]*>/g,' '),n=k=>{const r=s.match(new RegExp(k+'\\s*:?\\s*([\\d,.]+)','i'));return r?+r[1].replace(/,/g,''):null};pts.push({t:Date.parse(w),lat,lon,alt:n('Altitude')??Math.round((m||0)/.3048),spd:n('Speed'),dir:n('Heading')})}
  const w=[...d.getElementsByTagNameNS('*','Track')].flatMap(e=>{const a=[...e.getElementsByTagNameNS('*','when')],c=[...e.getElementsByTagNameNS('*','coord')];return a.map((x,i)=>{const[lon,lat,m]=(c[i]?.textContent||'').trim().split(/\s+/).map(Number);return{t:Date.parse(x.textContent),lat,lon,alt:Math.round((m||0)/.3048),spd:null,dir:null}})});
  const o=pts.length?pts:w;if(!o.length)throw Error('KMLに時刻つきの航跡がありません。CSVをお使いください。');return{pts:o,cs:(g(d,'name').match(/[A-Z0-9]{2,3}\d{1,4}/)||[''])[0]}}
+// 航跡上の位置。点の間は大圏に沿って補間し、GAPより空いた区間なら g=1。航跡の範囲外は null
+const GAP=2*M,near180=(x,r)=>x+360*Math.round((r-x)/360);
+function locate(pts,t){const n=pts.length;if(!n||t<pts[0].t||t>pts[n-1].t)return null;let a=0,b=n-1;while(b-a>1){const m=(a+b)>>1;if(pts[m].t<=t)a=m;else b=m}
+ const p=pts[a],q=pts[b],d=q.t-p.t,k=d?(t-p.t)/d:0,v=z=>{const c=Math.cos(z.lat*R);return[c*Math.cos(z.lon*R),c*Math.sin(z.lon*R),Math.sin(z.lat*R)]},u=v(p),w=v(q),o=2*Math.asin(Math.min(1,Math.hypot(u[0]-w[0],u[1]-w[1],u[2]-w[2])/2)),s=Math.sin(o),f=o<1e-9?[1-k,k]:[Math.sin((1-k)*o)/s,Math.sin(k*o)/s],[x,y,z]=u.map((c,i)=>c*f[0]+w[i]*f[1]);
+ return{t,lat:Math.atan2(z,Math.hypot(x,y))/R,lon:near180(Math.atan2(y,x)/R,p.lon),alt:p.alt+(q.alt-p.alt)*k,...(d>GAP&&k>0&&k<1?{g:1}:{})}}
+// 地図に使う点の並び。日付変更線をまたいでも経度が飛ばないようにつなぐ。full がなければ間引いた航跡を使う
+function points(trk,full){const o=full?unpack(full):[];if(!full)for(let i=0;i<trk.p.length;i+=4)o.push({t:trk.t0+trk.p[i+3]*1000,lat:trk.p[i],lon:trk.p[i+1],alt:trk.p[i+2]*100,spd:null,dir:null});o.forEach((p,i)=>{if(i)p.lon=near180(p.lon,o[i-1].lon)});return o}
+// 飛行中のイベントと時刻つきメモの位置。保存はせず、そのつど求める
+// 手入力で秒が0なら分単位の時刻とみなし、その1分間に通った区間を seg に入れて、真ん中を位置とする
+function marks(f,pts){const T=eff(f,'to')?.t,L=eff(f,'ldg')?.t,o=[],add=(k,n,t,s,a)=>{const w=s=='m'&&t%M==0&&locate(pts,t)&&locate(pts,t+M),p=locate(pts,w?t+M/2:t);o.push({k,n,t,s,a,p,seg:w?[locate(pts,t),...pts.filter(q=>q.t>t&&q.t<t+M),locate(pts,t+M)]:null,af:mn(T,t),be:mn(t,L)})};
+ for(const[k,n,,a]of EV){if(!['to','sOff','sOn','ann','ldg'].includes(k)||k=='ann'&&sim(f))continue;const e=eff(f,k);if(e)add(k,k=='sOn'&&sim(f)?'Seat Belt Sign On / Landing Announcement':n,e.t,e.s,a)}
+ const t0=T??pts[0]?.t,t1=L??pts.at(-1)?.t;for(const l of f.log||[])if(l.t>=t0&&l.t<=t1)add('log',l.s||'メモ',l.t,'m',l.t-t0>t1-l.t?1:0);
+ return o.sort((a,b)=>a.t-b.t)}
 const AL={JAL:'JL',ANA:'NH',APJ:'MM',JJP:'GK',SKY:'BC',ADO:'HD',SNJ:'6J',SFJ:'7G',TZP:'ZG',IBX:'FW',JTA:'NU',CAL:'CI',EVA:'BR',SJX:'JX',KAL:'KE',AAR:'OZ',CPA:'CX',SIA:'SQ',THA:'TG',HVN:'VN',UAL:'UA',DAL:'DL',AAL:'AA',ACA:'AC',BAW:'BA',AFR:'AF',DLH:'LH',KLM:'KL',FIN:'AY',UAE:'EK',QTR:'QR',QFA:'QF',CCA:'CA',CES:'MU',CSN:'CZ'};
 // 全点の航跡。p は [t0からの秒, 緯度, 経度, 高度ft, 速度kt, 方位] の繰り返し。元データにない速度・方位は null
 const okn=x=>Number.isFinite(x)?x:null,pack=(pts,cs)=>({v:1,t0:pts[0].t,cs:cs.slice(0,20),p:pts.flatMap(p=>[(p.t-pts[0].t)/1000,+p.lat.toFixed(5),+p.lon.toFixed(5),p.alt,okn(p.spd),okn(p.dir)])});
@@ -85,5 +98,5 @@ function memo(txt,f0){const h={},raw={},x={},skip=[],lg=[],un=[];let why='',arr=
  const ev={};let ref=std!=null?std-3*36e5:utc(iso0+'T00:00',za);const r0=ref;for(const[k,,,a]of EV)if(raw[k]){const t=res(raw[k],a?zb:za,ref);if(t==null)continue;ev[k]={t};if(x[k])ev[k].x=x[k];ref=t-5*M}
  const log=lg.map(q=>({t:res(q.c,q.a?zb:za,r0),s:q.s})).filter(q=>q.t!=null);
  return{h:{...h,std:s1,sta},base:b,ev,log,skip:skip.filter(k=>!raw[k]),why,un}}
-return{M,EV,setAP,ap,tz,iso,hm,utc,ofs,sched,eff,mn,dur,stats,gc,ST,arrOf,logTz,sim,line,tmpl,memo,at,same,agg,past,est,parse,unpack,okTrack,text,p2}})();
+return{M,EV,setAP,ap,tz,iso,hm,utc,ofs,sched,eff,mn,dur,stats,gc,ST,arrOf,logTz,sim,line,tmpl,memo,at,same,agg,past,est,parse,unpack,okTrack,GAP,near180,locate,points,marks,text,p2}})();
 if(typeof module!='undefined')module.exports=Core;
