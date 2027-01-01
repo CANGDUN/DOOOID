@@ -170,6 +170,13 @@ test('Block TimeとFlight Timeは1時間未満でもh:mmで書く', () => {
   assert.equal(C.dur(45), '45分', 'Taxiと差分は分のまま');
 });
 
+test('機種は省略表記から正式な機種名に直し、分からないものは変えない', () => {
+  const o = { 359: 'A350-900', 763: 'B767-300ER', a35k: 'A350-1000', B738: 'B737-800', '７８９': 'B787-9', '7M8': 'B737-8', 772: 'B777-200', A21N: 'A321neo', '777-300er': 'B777-300ER', 'B737 800': 'B737-800', 320: 'A320', Q400: 'DHC-8-Q400' };
+  for (const k in o) assert.equal(C.plane(k), o[k], k);
+  assert.deepEqual(['', '737', 'B737', 'ATR', 'XYZ'].map(C.plane), ['', '', '', '', ''], '1つに決まらない呼び方は直さない');
+  for (const t of C.TYPES) assert.equal(C.plane(t[0]), t[0], '正式な機種名はそのまま');
+});
+
 test('空港はコードでも名前でも指定でき、決まらないときは空にする', () => {
   assert.deepEqual(['hnd', 'RJTT', '羽田', '羽田空港', 'Haneda', 'ＮＲＴ', '桃園'].map(C.lookup), ['HND', 'HND', 'HND', 'HND', 'HND', 'NRT', 'TPE']);
   assert.deepEqual(['', '台北', 'zzzz'].map(C.lookup), ['', '', '']);

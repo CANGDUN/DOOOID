@@ -2,6 +2,10 @@
 const Core=(()=>{
 const M=60000,EV=[['brd','Boarding','自分が搭乗した',0],['door','Door Closed','ドアクローズ',0],['off','Off-block','駐機位置を離れ、動き始めた',0,'Spot'],['taxi','Taxi Start','自走開始',0],['to','Takeoff','車輪が滑走路を離れた',0,'RWY'],['sOff','Seat Belt Sign Off','ベルトサイン消灯',0],['sOn','Seat Belt Sign On','着陸まで続く点灯（揺れで先に点いた場合も）',1],['ann','Landing Announcement','10,000 ft付近の着陸準備アナウンス',1],['ldg','Landing','接地',1,'RWY'],['on','On-block','駐機位置に停止',1,'Spot'],['open','Door Open','ドアオープン',1]];
 let AP={};const setAP=a=>{AP=Object.fromEntries(a.map(x=>[x[0],{iata:x[0],icao:x[1],tz:x[2],lat:x[3],lon:x[4],rw:x[5],ja:x[6]||'',en:x[7]||''}]))};
+// 機種の候補と、その省略表記（IATA・ICAOの機種コード）。同じコードの機種が複数あるときは、先に書いたほうに直す
+const TYPES=`A220-100 221 BCS1|A220-300 223 BCS3|A319 319 32D|A320 320 32A|A320neo 32N A20N|A321 321 32B|A321neo 32Q A21N|A321XLR 32Q A21N|A330-200 332 A332|A330-300 333 A333|A330-900 339 A339|A350-900 359 A359|A350-1000 351 A35K 35K|A380-800 388 A388|B737-700 73G 73W|B737-800 738 73H B738|B737-900ER 739 73J B739|B737-8 7M8 B38M|B737-9 7M9 B39M|B747-8 74H 748 B748|B757-200 752 75W B752|B767-300ER 763 76W B763|B777-200 772 B772|B777-200ER 772 B772|B777-300 773 B773|B777-300ER 77W B77W|B787-8 788 B788|B787-9 789 B789|B787-10 781 78X B78X|E170 E70|E175 E75 E7W E75L E75S|E190 E90|E190-E2 290 E290|E195-E2 295 E295|CRJ700 CR7 CRJ7|CRJ900 CR9 CRJ9|DHC-8-Q400 DH4 DH8D Q400|ATR42-600 AT46|ATR72-600 AT76|C909 C27 AJ27 ARJ21|C919 919`.split('|').map(x=>x.split(' '));
+// 省略表記か、区切りやA・Bを省いた機種名を、正式な機種名にする。分からないものは空
+const plane=s=>{const n=x=>x.normalize('NFKC').toUpperCase().replace(/[\s-]/g,''),q=n(s||'');if(!q)return'';return(TYPES.find(t=>n(t[0])==q)||TYPES.find(t=>t.slice(1).includes(q))||TYPES.find(t=>/^[AB]\d/.test(t[0])&&n(t[0]).slice(1)==q)||[''])[0]};
 // 空港の入力をIATAコードにする。コードのほか、日本語名・英語名でも1つに決まれば受け付ける
 const lookup=s=>{const n=x=>x.normalize('NFKC').toLowerCase().replace(/[\s・]|空港$/g,''),q=n(s||'');if(!q)return'';const A=Object.values(AP),one=f=>{const r=A.filter(f);return r.length==1?r[0].iata:''};if(AP[q.toUpperCase()])return q.toUpperCase();return one(a=>a.icao.toLowerCase()==q)||one(a=>n(a.ja)==q||n(a.en)==q)||(q.length>1?one(a=>n(a.ja).includes(q)||n(a.en).includes(q)):'')};
 const ap=c=>AP[c],tz=c=>AP[c]?.tz||'UTC',p2=n=>String(n).padStart(2,'0');
@@ -123,5 +127,5 @@ function memo(txt,f0){const h={},raw={},x={},skip=[],lg=[],un=[];let why='',arr=
  const ev={};let ref=std!=null?std-3*36e5:utc(iso0+'T00:00',za);const r0=ref;for(const[k,,,a]of EV)if(raw[k]){const t=res(raw[k],a?zb:za,ref);if(t==null)continue;ev[k]={t};if(x[k])ev[k].x=x[k];ref=t-5*M}
  const log=lg.map(q=>({t:res(q.c,q.a?zb:za,r0),s:q.s})).filter(q=>q.t!=null);
  return{h:{...h,std:s1,sta},base:b,ev,log,skip:skip.filter(k=>!raw[k]),why,un}}
-return{M,EV,setAP,ap,tz,iso,hm,utc,ofs,sched,eff,mn,dur,clock,stats,gc,ST,arrOf,logTz,sim,line,tmpl,memo,at,same,agg,past,est,parse,unpack,okTrack,GAP,near180,locate,points,marks,logK,lookup,route,mid,airport,NEAR,airports:()=>Object.values(AP),text,p2}})();
+return{M,EV,setAP,ap,tz,iso,hm,utc,ofs,sched,eff,mn,dur,clock,stats,gc,ST,arrOf,logTz,sim,line,tmpl,memo,at,same,agg,past,est,parse,unpack,okTrack,GAP,near180,locate,points,marks,logK,TYPES,plane,lookup,route,mid,airport,NEAR,airports:()=>Object.values(AP),text,p2}})();
 if(typeof module!='undefined')module.exports=Core;
