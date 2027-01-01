@@ -1,0 +1,286 @@
+/* 地図、略図、高度のグラフと、そこに並ぶイベント */
+
+/* ---- 地図 ---- */
+
+#map-box {
+  position: relative;
+  margin: 0 -16px;
+  background: var(--bg);
+  z-index: 1;
+}
+
+#map,
+.map-host {
+  height: min(46vh, 420px);
+  width: 100%;
+}
+
+#map {
+  background: var(--soft);
+}
+
+@media (min-height: 640px) {
+  #map-box {
+    position: sticky;
+    top: 0;
+  }
+}
+
+@media (min-width: 760px) {
+  #map-box {
+    margin: 20px 0 0;
+  }
+  #map-box #map,
+  #map-box .map-host {
+    border-radius: 8px;
+    overflow: hidden;
+  }
+}
+
+#map.compact {
+  height: 260px;
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+#map.compact .map-host {
+  height: 100%;
+}
+
+#map.compact canvas {
+  cursor: pointer;
+}
+
+#track-summary #altitude-profile {
+  margin-top: 12px;
+}
+
+#track-summary #map-note {
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+#map-note a {
+  color: inherit;
+}
+
+#map .maplibregl-ctrl-group button {
+  width: 44px;
+  height: 44px;
+  border-radius: 0;
+}
+
+#map.tall {
+  height: min(46vh, 420px);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.ring-label {
+  font:
+    12px B612,
+    sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+  padding: 0 4px;
+  border-radius: 4px;
+  pointer-events: none;
+}
+
+/* ---- 地図の目印 ---- */
+
+.map-marker {
+  min-height: 0;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  display: grid;
+  place-items: center;
+}
+
+.map-marker span,
+.mark-row i {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--yellow);
+  color: #111;
+  box-shadow: 0 0 0 2px #111;
+}
+
+.map-marker svg,
+.mark-row i svg {
+  width: 21px;
+  height: 21px;
+  display: block;
+}
+
+.map-marker.selected {
+  z-index: 2;
+}
+
+.map-marker.selected span,
+.mark-row.selected i {
+  background: #111;
+  color: var(--yellow);
+  box-shadow: 0 0 0 3px var(--yellow);
+}
+
+.map-marker.dot span {
+  width: 14px;
+  height: 14px;
+}
+
+.map-marker.dot {
+  width: 28px;
+  height: 28px;
+}
+
+.map-marker.dot.selected span {
+  width: 20px;
+  height: 20px;
+}
+
+/* ---- イベントの一覧 ---- */
+
+button.open-flight {
+  display: none;
+}
+
+.mark-row.selected + .open-flight {
+  display: block;
+  margin-left: 46px;
+}
+
+.mark-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  padding: 10px 4px;
+  font-weight: 400;
+}
+
+.mark-row i {
+  flex: none;
+  font-style: normal;
+  margin: 0 2px;
+}
+
+.mark-row > span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.mark-row small {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.mark-row .time {
+  font-size: 20px;
+}
+
+.mark-row.selected {
+  background: var(--soft);
+}
+
+/* ---- 高度のグラフ ---- */
+
+.track-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  opacity: 0.35;
+}
+
+#altitude-profile,
+#altitude-overlay {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: pan-y;
+}
+
+#altitude-profile text,
+#altitude-overlay text {
+  font-size: 12px;
+  fill: var(--muted);
+}
+
+.grid-line {
+  stroke: var(--line);
+}
+
+.altitude-area {
+  fill: var(--yellow);
+  opacity: 0.3;
+}
+
+.altitude-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.graph-cursor {
+  stroke: var(--muted);
+}
+
+.graph-marker {
+  cursor: pointer;
+  color: #111;
+}
+
+.graph-marker > path {
+  fill: none;
+  stroke: var(--muted);
+}
+
+.graph-marker > rect {
+  fill: transparent;
+}
+
+.graph-marker > circle {
+  fill: var(--yellow);
+  stroke: #111;
+  stroke-width: 2;
+}
+
+.graph-marker .span-line {
+  fill: none;
+  stroke: var(--red);
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+
+.graph-marker > .point {
+  fill: var(--ink);
+  stroke: var(--bg);
+}
+
+.graph-marker.selected {
+  color: var(--yellow);
+}
+
+.graph-marker.selected > circle:not(.point) {
+  fill: #111;
+  stroke: var(--yellow);
+  stroke-width: 3;
+}
+
+.graph-marker.selected > path {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
