@@ -84,4 +84,6 @@ GitHubの無料プランでは、Pagesを使うにはリポジトリを公開に
 - ブラウザのデータを消すと記録も消えるため、アプリの「書き出す」で定期的にバックアップしてください。
 - バックアップのJSONや、Flightradar24のCSV / KMLはリポジトリに入れないでください（`.gitignore` で除外しています）。
 
-同梱しているフォントとデータの出典は [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) にあります。
+## ライセンス
+
+このアプリのコードは [MITライセンス](LICENSE) です。同梱しているフォント、地図ライブラリ、データの出典とライセンスは [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) にあります。
