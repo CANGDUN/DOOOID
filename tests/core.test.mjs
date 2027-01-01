@@ -153,6 +153,18 @@ test('空港ごとの集計は出発と到着を分け、実際の到着地で�
   assert.deepEqual(C.mid([7, null, 9, 30]), { n: 3, lo: 7, hi: 30, mid: 9 });
 });
 
+test('空港の個別の補正（tools/airport-overrides.json）が airports.json に反映されている', () => {
+  const fix = JSON.parse(readFileSync(new URL('../tools/airport-overrides.json', import.meta.url)));
+  for (const [c, o] of Object.entries(fix)) {
+    assert.deepEqual(Object.keys(o).filter(k => !['tz', 'rw', 'note'].includes(k)), [], c + ' に使えない項目がある');
+    const a = C.ap(c);
+    assert.ok(a, c + ' が airports.json にない');
+    if (o.tz) assert.equal(a.tz, o.tz, c);
+    const names = a.rw.flatMap(r => [r[0], r[3]]);
+    for (const [from, to] of Object.entries(o.rw || {})) assert.ok(names.includes(to) && !names.includes(from), `${c} の滑走路 ${from} → ${to}`);
+  }
+});
+
 test('地上走行の途中で終わる航跡ではOn-blockを推定しない', () => {
   assert.equal(C.parse(track({ endSpeed: 12 }), 'x.csv').imp.on, undefined);
 });

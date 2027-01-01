@@ -31,6 +31,7 @@ tools/
   dev.mjs     開発用サーバー（保存すると自動で反映）
   build.mjs   src/ からオフライン対応のPWAを dist/ に作る
   airports.py airports.json を作り直す
+  airport-overrides.json  空港データの個別の補正
 tests/        core.js のテスト（架空の便と合成データだけを使用）
 docs/spec.md  項目・データ形式・計算ルール
 ```
@@ -49,6 +50,18 @@ npm run serve     # ビルドして http://localhost:8000 で確認（公開時�
 `src/index.html` を直接開いても動きますが、オフライン用のキャッシュは `dist/` にしか入りません。
 
 空港データを更新するときは `npm run airports` を実行します（ネット接続とuvが必要）。元データは随時更新されているため、実行すると差分が出ることがあります。
+
+元データの誤りや抜けは `tools/airport-overrides.json` で空港ごとに補正します。IATAコードをキーに、必要な項目だけを書いて `npm run airports` を実行してください。
+
+```json
+"KMQ": {"rw": {"06T": "06", "24T": "24"}, "note": "補正の理由"}
+```
+
+- `tz`：タイムゾーン
+- `rw`：滑走路名の置き換え（元の名前 → 正しい名前）
+- `note`：理由のメモ（処理には使わない）
+
+元データが直って不要になった滑走路の補正は、実行時に知らせます。`airports.json` に反映し忘れた補正は `npm test` で見つかります。
 
 ## 公開（GitHub Pages）
 
