@@ -459,6 +459,7 @@ dialog::backdrop {
 dialog h3 {
   font-size: 20px;
   margin-bottom: 12px;
+  outline: none;
 }
 
 dialog .row {
