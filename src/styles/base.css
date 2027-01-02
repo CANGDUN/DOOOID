@@ -2,28 +2,28 @@
 
 @font-face {
   font-family: B612;
-  src: url(../b612-400.woff2) format("woff2");
+  src: url(../fonts/b612-400.woff2) format("woff2");
   font-weight: 400;
   font-display: swap;
 }
 
 @font-face {
   font-family: B612;
-  src: url(../b612-700.woff2) format("woff2");
+  src: url(../fonts/b612-700.woff2) format("woff2");
   font-weight: 700;
   font-display: swap;
 }
 
 @font-face {
   font-family: "B612 Mono";
-  src: url(../b612-mono-400.woff2) format("woff2");
+  src: url(../fonts/b612-mono-400.woff2) format("woff2");
   font-weight: 400;
   font-display: swap;
 }
 
 @font-face {
   font-family: "B612 Mono";
-  src: url(../b612-mono-700.woff2) format("woff2");
+  src: url(../fonts/b612-mono-700.woff2) format("woff2");
   font-weight: 700;
   font-display: swap;
 }

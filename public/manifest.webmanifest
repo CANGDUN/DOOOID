@@ -1,0 +1,10 @@
+{
+  "name": "DOOOID",
+  "short_name": "DOOOID",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffd200",
+  "theme_color": "#ffd200",
+  "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
+}

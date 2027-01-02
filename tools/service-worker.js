@@ -1,5 +1,5 @@
 // オフラインで動かすためのService Workerのひな形
-// tools/build.mjs が CONFIG を埋めて dist/sw.js を作る
+// tools/vite-service-worker.js が CONFIG を埋めて dist/sw.js を作る
 
 /** version: キャッシュ名、files: 最初に保存するもの、lazyFiles: 使ったときに保存するもの */
 const CONFIG = /* BUILD_CONFIG */ {};

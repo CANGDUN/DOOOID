@@ -1,4 +1,5 @@
 // アプリの起動
+import airportsUrl from '../airports.json?url';
 import { setAirports } from '../core/airports.js';
 import { byId } from './dom.js';
 import { loadFlights } from './flight-store.js';
@@ -7,6 +8,7 @@ import { updateLiveParts } from './live-update.js';
 import { updateMapView } from './map-controller.js';
 import { draw, setDrawView } from './navigation.js';
 import { connectDownloads } from './output.js';
+import { registerServiceWorker } from './pwa.js';
 import { currentFlight, restoreSnapshot, saveSnapshot, state } from './state.js';
 import { connectSync, showSyncStatus } from './sync.js';
 import { startTheme } from './theme.js';
@@ -30,7 +32,7 @@ function drawView() {
 
 async function loadAirports() {
   try {
-    const response = await fetch('airports.json');
+    const response = await fetch(airportsUrl);
     setAirports(await response.json());
   } catch {
     showToast('空港データを読み込めません。通信のある場所で開き直してください');
@@ -49,6 +51,7 @@ loadFlights();
 setDrawView(drawView);
 startTheme();
 startListeners();
+registerServiceWorker();
 setInterval(updateLiveParts, LIVE_UPDATE_INTERVAL_MS);
 
 // アーティファクト版では、ページが更新される前の画面を引き継ぐ
