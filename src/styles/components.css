@@ -461,6 +461,11 @@ dialog h3 {
   margin-bottom: 12px;
 }
 
+/* 開いた直後に移動させるだけで、操作する所ではないので枠を出さない */
+dialog h3:focus-visible {
+  outline: none;
+}
+
 dialog .row {
   margin-top: 16px;
 }

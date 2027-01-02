@@ -162,6 +162,19 @@ textarea {
   font-size: 16px;
 }
 
+/* iOSは標準の見た目のままだと width に余白と枠を足すので、親からはみ出す */
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"] {
+  appearance: none;
+  min-width: 0;
+}
+
+/* 標準の見た目を外すと、iOSでは値が中央に寄る */
+input::-webkit-date-and-time-value {
+  text-align: left;
+}
+
 label {
   display: block;
   font-size: 14px;

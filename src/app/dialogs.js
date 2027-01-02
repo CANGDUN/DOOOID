@@ -19,8 +19,13 @@ import { currentFlight } from './state.js';
 const CANCEL_BUTTON = '<button data-action="closeDialog">キャンセル</button>';
 
 function openDialog(html) {
-  byId('dialog').innerHTML = html;
-  byId('dialog').showModal();
+  const dialog = byId('dialog');
+  dialog.innerHTML = html;
+  // showModal() は最初の入力欄に移動し、iOSでは触る前に日時のピッカーが開く。見出しに移動させて防ぐ
+  const heading = dialog.querySelector('h3');
+  heading.tabIndex = -1;
+  heading.autofocus = true;
+  dialog.showModal();
 }
 
 export const closeDialog = () => byId('dialog').close();
