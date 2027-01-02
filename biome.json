@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!src/maplibre-gl.*", "!src/airports.json", "!**/*.md"]
+    "includes": ["**", "!src/airports.json", "!**/*.md"]
   },
   "formatter": {
     "indentStyle": "space",

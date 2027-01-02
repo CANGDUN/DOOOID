@@ -20,15 +20,17 @@ DOOOIDは、パイロットが使うOOOI（Out・Off・On・In）を、両端の
 ## 構成
 
 ```
-src/          アプリ本体（ビルドなしで動くESモジュール）
-  index.html  画面の枠
+index.html    画面の枠
+src/          アプリ本体
   styles/     スタイル
   core/       時刻変換、CSV / KML / メモの解析、推定、集計（DOMに依存しない）
   app/        画面・操作・保存・地図
+  fonts/      書体（B612）
   airports.json  空港のタイムゾーンと滑走路
+public/       そのまま配るファイル（アイコン、マニフェスト、ライセンス）
+vite.config.js  ビルドと開発用サーバーの設定
 tools/
-  dev.mjs     開発用サーバー（保存すると自動で反映）
-  build.mjs   src/ からオフライン対応のPWAを dist/ に作る
+  vite-service-worker.js  ビルドの最後に dist/sw.js を作る
   service-worker.js  dist/sw.js のひな形
   airports.py airports.json を作り直す
   airport-overrides.json  空港データの個別の補正
@@ -38,19 +40,19 @@ docs/spec.md  項目・データ形式・計算ルール
 
 ## 開発
 
-Node 20以上が必要です（[mise](https://mise.jdx.dev/) を使っていれば、`mise install` で `mise.toml` のバージョンが入ります）。アプリ本体が使う外部パッケージはなく、開発用にLinter・FormatterのBiomeだけを入れます。
+Node 20.19以上か22.12以上が必要です（[mise](https://mise.jdx.dev/) を使っていれば、`mise install` で `mise.toml` のバージョンが入ります）。ビルドにはVite、整形とLintにはBiomeを使います。アプリ本体が使う外部パッケージは、地図のMapLibreだけです。
 
 ```sh
-npm ci            # Biomeを入れる（最初の1回）
+npm ci            # 必要なパッケージを入れる（最初の1回）
 npm run lint      # 書き方の確認
 npm run fix       # 整形と、自動で直せるものの修正
 npm test          # テスト
 npm run build     # dist/ を作成
-npm run dev       # src/ を http://localhost:8000 で表示。保存すると自動で反映
+npm run dev       # http://localhost:8000 で表示。保存すると自動で反映
 npm run serve     # ビルドして http://localhost:8000 で確認（公開時と同じ形。圏外の動作も確認できる）
 ```
 
-`src/index.html` をダブルクリックで直接開くことはできません（ESモジュールのため）。`npm run dev` か `npm run serve` を使ってください。オフライン用のキャッシュは `dist/` にしか入りません。
+`index.html` をダブルクリックで直接開くことはできません（Viteでの変換が必要なため）。`npm run dev` か `npm run serve` を使ってください。オフライン用のキャッシュは `dist/` にしか入りません。
 
 空港データを更新するときは `npm run airports` を実行します（ネット接続とuvが必要）。元データは随時更新されているため、実行すると差分が出ることがあります。
 

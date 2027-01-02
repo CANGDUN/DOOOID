@@ -10,17 +10,17 @@ DOOOID は、乗客がドアクローズからドアオープンまでの時刻�
 npm test        # src/core/ のテスト（node:test、外部パッケージなし）
 npm run lint    # Biomeで書き方を確認
 npm run fix     # Biomeで整形し、直せるものを直す
-npm run build   # src/ → dist/（PWA一式。sw.js もここで生成）
-npm run dev     # src/ を http://localhost:8000 で表示。保存すると自動で反映（Service Workerなし）
+npm run build   # Viteで dist/ を作る（PWA一式。sw.js もここで生成）
+npm run dev     # http://localhost:8000 で表示。保存すると自動で反映（Service Workerなし）
 npm run serve   # ビルドして http://localhost:8000 で確認（公開時と同じ形。圏外の動作も確認できる）
 npm run airports  # src/airports.json を作り直す（ネット接続とuvが必要）
 ```
 
-Node 20以上（miseで固定。`mise.toml`）。アプリ本体に依存パッケージは入れない方針です。npmで入れるのは開発用のBiomeだけです。例外は地図画面のMapLibreで、npmでは入れずファイルをリポジトリに同梱します（`src/maplibre-gl.*`、手で編集しない）。ほかのライブラリを足す前に相談してください。
+Nodeはmiseで固定（`mise.toml`）。ビルドはVite、整形とLintはBiome。アプリ本体の依存パッケージは地図のMapLibreだけです。ほかのライブラリを足す前に相談してください。
 
 ## 構成
 
-ビルドなしで動くESモジュール。importは相対パスで、拡張子まで書く。
+Viteでまとめて配るESモジュール。importは相対パスで、拡張子まで書く。`src/core/` はNodeのテストからそのまま読むので、`?url` や `import.meta.env` などVite専用の書き方を使わない。
 
 - `src/core/` 計算と解析。**DOMに依存させない**（テストからimportする）。KMLを読む `DOMParser` だけが例外
   - `flight.js` イベントの定義と1便の記録の読み方、`history.js` 過去の集計と見込み、`memo.js` メモ帳との受け渡し
@@ -33,12 +33,13 @@ Node 20以上（miseで固定。`mise.toml`）。アプリ本体に依存パッ�
   - `flight-store.js` 便の保存（localStorage）、`flight-edit.js` 変更と「元に戻す」、`sync.js` アーティファクト版の同期
   - `track-store.js` 全点の航跡の保存（IndexedDB）。フライト側は `trk.id` だけを持つ
   - `map-renderer.js` MapLibreで描く部分（地図を出すときだけ読み込む）、`map-controller.js` 画面に合わせた地図の出し分け。使えないときは `charts.js` の `sketch()` が略図を出す
-- `src/index.html` 画面の枠。`<!--PWA-->` はビルド時にPWA用タグへ置き換わる目印なので消さない
+- `index.html` 画面の枠。`public/` そのまま配るファイル（アイコン、マニフェスト、ライセンス）。`src/fonts/` 書体
 - `src/styles/` CSS。`base.css` に色の変数と要素の基本を置く
-- `tools/build.mjs` PWAのビルド。`dist/` の全ファイルを `tools/service-worker.js` に書き込んでキャッシュする。キャッシュ名は中身のハッシュで決まる。`dist/` と `sw.js` は手で編集しない
+- `vite.config.js` ビルドと開発用サーバーの設定。`build.target` を下げるとCSSの `light-dark()` が変換されてテーマが壊れる
+- `tools/vite-service-worker.js` ビルドの最後に、`dist/` の全ファイルを `tools/service-worker.js` に書き込んで `dist/sw.js` を作る。地図の本体（`maplibre-gl.*`）だけは、最初に使ったときにキャッシュする。名前にハッシュをつけない（更新前の画面から読めなくなる）。キャッシュ名は中身のハッシュで決まる。`dist/` と `sw.js` は手で編集しない
 - `src/airports.json` `[IATA, ICAO, タイムゾーン, 緯度, 経度, 滑走路[], 地名]` の配列。手で編集せず、誤りは `tools/airport-overrides.json` に補正を書いて `npm run airports` で作り直す
 
-同じ `src/` が、Claudeのアーティファクト（Web版）としても動きます。`window.claude` があるときだけデータ領域への同期と書き出しを使い、ないときは通常のブラウザとして動きます。どちらでも動くことを保つこと。
+同じ `dist/` が、Claudeのアーティファクト（Web版）としても動きます。`window.claude` があるときだけデータ領域への同期と書き出しを使い、ないときは通常のブラウザとして動きます。どちらでも動くことを保つこと。
 
 ## 変えてはいけないもの
 
@@ -77,7 +78,7 @@ Node 20以上（miseで固定。`mise.toml`）。アプリ本体に依存パッ�
 ## 見た目
 
 - 空港の誘導路標識に倣った黄色（`#ffd200`）と黒。ライトは黄地に黒、ダークは黒地に黄（`--sign-bg` / `--sign-fg`）
-- 欧文はB612、時刻の数字はB612 Mono（`src/*.woff2` を同梱）
+- 欧文はB612、時刻の数字はB612 Mono（`src/fonts/` に同梱）
 - テーマは `<html data-mode="dark|light">`。アーティファクトの表示側が付ける `data-theme` もあるので、色は `light-dark()` とCSS変数で書き、SVGの色は `currentColor` やクラスで指定する（色を直書きしない）
 - 並べる操作は `toolbarButton()`（アイコン＋短い名前）でまとめ、意味が略された名前には `aria-label` をつける。アイコンだけにするのは、文脈で分かる所に限る
 - 押せるものは44px以上。機内で片手で使う前提で、記録ボタンは大きく

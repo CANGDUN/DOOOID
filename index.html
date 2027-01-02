@@ -5,12 +5,15 @@
     <title>DOOOID</title>
     <meta name="claude:search" content="DOOOID is a personal passenger flight log in Japanese, from door closed to door open, with a dark mode for night flights. Tap one large button to time-stamp each event from boarding to door open, add time-stamped notes, switch between recording, summary and detail views, paste times kept in a notes app, import a Flightradar24 CSV or KML file to fill gaps, and see delays, block time, simple estimates from your own past flights on the same route, the track and altitude profile, and a map of where each event happened. White page with airport-sign yellow and black. Also called a flight logbook or flight diary.">
     <meta name="viewport" content="width=device-width,initial-scale=1">
-    <!--PWA-->
-    <link rel="stylesheet" href="styles/base.css">
-    <link rel="stylesheet" href="styles/header.css">
-    <link rel="stylesheet" href="styles/components.css">
-    <link rel="stylesheet" href="styles/map.css">
-    <script type="module" src="app/main.js"></script>
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="icon.png">
+    <meta name="theme-color" content="#ffd200">
+    <meta name="apple-mobile-web-app-title" content="DOOOID">
+    <link rel="stylesheet" href="src/styles/base.css">
+    <link rel="stylesheet" href="src/styles/header.css">
+    <link rel="stylesheet" href="src/styles/components.css">
+    <link rel="stylesheet" href="src/styles/map.css">
+    <script type="module" src="src/app/main.js"></script>
   </head>
   <body>
     <header id="app-header">

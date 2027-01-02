@@ -1,5 +1,7 @@
 // MapLibreで地図を描く。本体は大きいので、地図を出すときだけ読み込む
 // 外部との通信は背景地図（OpenFreeMap）の取得だけ。届かないときは背景なしで航跡とイベントを出す
+import maplibreStyleUrl from 'maplibre-gl/dist/maplibre-gl.css?url';
+import maplibreScriptUrl from 'maplibre-gl/dist/maplibre-gl.js?url';
 import { nearLongitude, RADIANS } from '../core/geo.js';
 import { GAP_MS, locate } from '../core/track.js';
 import { byId } from './dom.js';
@@ -54,8 +56,8 @@ function loadElement(tagName, properties) {
 
 function loadLibrary() {
   library ||= Promise.all([
-    loadElement('link', { rel: 'stylesheet', href: 'maplibre-gl.css' }),
-    loadElement('script', { src: 'maplibre-gl.js' }),
+    loadElement('link', { rel: 'stylesheet', href: maplibreStyleUrl }),
+    loadElement('script', { src: maplibreScriptUrl }),
   ]).catch((error) => {
     library = null;
     throw error;
