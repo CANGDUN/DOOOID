@@ -1,6 +1,6 @@
 // メモ帳から入力
 import { timeZoneOf } from '../../core/airports.js';
-import { actualArrival, EVENTS, eventTimeZone } from '../../core/flight.js';
+import { actualArrival, EVENTS, effectiveEvent, eventTimeZone } from '../../core/flight.js';
 import { minutesBetween, toHHMM } from '../../core/time.js';
 import { escapeHtml, formatDate, setHeader } from '../dom.js';
 import { state } from '../state.js';
@@ -20,20 +20,29 @@ const inputForm = (text, hasResult) =>
     <button class="${hasResult ? '' : 'primary'}" data-action="readMemo" style="margin-top:12px">内容を確認</button>
   </div>`;
 
+/** 「今の記録」の欄。手入力がなければFR24の時刻を青で出し、手入力と見分けられるようにする */
+function currentCell(current, memoTime, timeZone) {
+  if (!current) return '<td>—</td>';
+  const time = toHHMM(current.t, timeZone);
+  if (current.source === 'fr24') return `<td class="fr24">${time}${current.e ? '*' : ''}</td>`;
+  const isDifferent = minutesBetween(current.t, memoTime) !== 0;
+  return `<td class="${isDifferent ? 'alert' : ''}">${time}</td>`;
+}
+
 function comparisonTable(result, target) {
   const { events, logs } = result;
   const flight = target || result.base;
+  const memoEvents = EVENTS.filter(({ key }) => events[key]);
+  const currentOf = ({ key }) => target && effectiveEvent(target, key);
 
   const eventRow = (event) => {
     const { t, x } = events[event.key];
-    const current = target?.man?.[event.key]?.t;
     const timeZone = eventTimeZone(flight, event);
-    const isDifferent = current != null && minutesBetween(current, t) !== 0;
     const detail = x ? ` <span class="muted">${event.detail || ''} ${escapeHtml(x)}</span>` : '';
     return `<tr>
       <td>${event.label}${detail}</td>
       <td><b>${toHHMM(t, timeZone)}</b></td>
-      <td class="${isDifferent ? 'alert' : ''}">${current == null ? '—' : toHHMM(current, timeZone)}</td>
+      ${currentCell(currentOf(event), t, timeZone)}
     </tr>`;
   };
 
@@ -43,15 +52,17 @@ function comparisonTable(result, target) {
     return `<tr><td>${escapeHtml(s)}</td><td><b>${toHHMM(t, timeZoneOf(airport))}</b></td><td>メモ</td></tr>`;
   };
 
+  const fr24Note = memoEvents.some((event) => currentOf(event)?.source === 'fr24')
+    ? '<p class="muted">青字はFR24の時刻です（*は推定）。手入力がないので、メモの時刻を優先して使います。</p>'
+    : '';
+
   return `<table class="comparison">
     <thead><tr><th>項目</th><th>メモ</th><th>今の記録</th></tr></thead>
     <tbody>
-      ${EVENTS.filter(({ key }) => events[key])
-        .map(eventRow)
-        .join('')}
+      ${memoEvents.map(eventRow).join('')}
       ${logs.map(logRow).join('')}
     </tbody>
-  </table>`;
+  </table>${fr24Note}`;
 }
 
 function resultSection(result) {
